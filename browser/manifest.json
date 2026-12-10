@@ -1,0 +1,31 @@
+{
+  "manifest_version": 3,
+  "name": "AI 对话归档",
+  "version": "1.0.0",
+  "description": "把当前打开的 ChatGPT、Gemini 正文发送给本机知识库。",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAudgUU4DmNP03nEMhAFCF9JaHY59xmt0zcy8GFemsr/o8L+kAaeiwEGPuxlgUFGdVofMoQNKYx2T5m8MbRI/I3XsgDsonQ/lRKf13Scr9Idjx5+c1oySDyEDPVUbeTGJRQeHi8Ny0ATt95qA8/5fx3aTzpgMaGDRxNvdU3ADj10U9EEkbNowRYpYSgId5FBva425ZNLTzDA26sk1YxxDH34+vPyawoyn4GgVRAr/Amu0mmw3z2GTEVFSJIq0DDtAtVw/CKQWneSPwINuLiO18RdsvSWU5rsWfgdw0WB8x7GO3bw608W6M/y+/GQUCJbY4ArC9JjhZmZCFE83p/EchzwIDAQAB",
+  "permissions": [
+    "storage",
+    "unlimitedStorage",
+    "alarms",
+    "nativeMessaging"
+  ],
+  "action": {
+    "default_title": "AI 对话归档 · 点击重试"
+  },
+  "background": {
+    "service_worker": "worker.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://chatgpt.com/*",
+        "https://gemini.google.com/*"
+      ],
+      "js": [
+        "capture.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}

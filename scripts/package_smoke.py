@@ -1,0 +1,52 @@
+"""Exercise a released zip via its shipped CLI, outside the source checkout."""
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import zipfile
+
+
+def smoke(package):
+    with tempfile.TemporaryDirectory() as tmp:
+        base=Path(tmp)
+        with zipfile.ZipFile(package) as z:
+            z.extractall(base/"package")
+        app=base/"package/KnowledgeSync"
+        data=base/"归档 data"
+        home=base/"user"
+        home.mkdir()
+        env=dict(os.environ,HOME=str(home),USERPROFILE=str(home),APPDATA=str(home/"Roaming"),
+                 LOCALAPPDATA=str(home/"Local"),PYTHONUTF8="1")
+        def cli(*args):
+            return subprocess.check_output([sys.executable,"-X","utf8",str(app/"kbsync.py"),
+                                            "--root",str(data),*args],cwd=app,env=env,encoding="utf-8")
+        course=app/"Agent-Lab.html"
+        assert course.is_file() and "我的任务交接单" in course.read_text(encoding="utf-8")
+        cli("init")
+        packet={"schema":1,"source":"ChatGPT","conversation_id":"smoke","title":"双平台验收",
+                "messages":[{"id":"m1","at":"2026-01-01T12:00:00+08:00","role":"user","text":"中文 🌲"}]}
+        cfg=json.loads((data/"config.json").read_bytes())
+        cfg["start_day"]="2026-01-01"
+        (data/"config.json").write_text(json.dumps(cfg),encoding="utf-8")
+        (data/"inbox/sample.kbsync.json").write_text(json.dumps(packet),encoding="utf-8")
+        cli("route","relay")
+        result=json.loads(cli("sync"))
+        assert result["sinks"]["local"]["waiting_for_feishu"]==1
+        cli("route","obsidian")
+        for _ in range(2):
+            result=json.loads(cli("sync"))
+            assert result["sinks"]["local"]["delivered"]==1
+        notes=list((data/"Obsidian").rglob("*.md"))
+        assert len(notes)==1 and notes[0].read_text(encoding="utf-8").count("中文 🌲")==1
+        assert "同步设置" in (app/"settings.html").read_text(encoding="utf-8")
+        assert "直连 Obsidian" in (data/"归档面板.html").read_text(encoding="utf-8")
+        assert course.resolve().as_uri() in (data/"归档面板.html").read_text(encoding="utf-8")
+        assert json.loads(cli("export","--after","0"))["text"]=="中文 🌲"
+        print("Package CLI smoke passed:",Path(package).name)
+
+
+if __name__=="__main__":
+    for path in sys.argv[1:]:
+        smoke(path)

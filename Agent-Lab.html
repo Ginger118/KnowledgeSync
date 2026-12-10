@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light"><title>Agent 工作课 · KnowledgeSync</title>
+<style>
+:root{font-family:Inter,-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;color:#182e28;background:#f6f6ef;font-size:16px}
+*{box-sizing:border-box}body{margin:0}button,textarea,select{font:inherit;color:inherit}button,select{cursor:pointer}
+button:focus-visible,a:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #b85e12;outline-offset:3px}
+header{border-bottom:1px solid #cfd7cc}.bar,main{max-width:1040px;margin:auto;padding:18px 28px}.bar,.actions,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.bar{justify-content:space-between}.brand{font-weight:740;letter-spacing:-.03em}.brand span{color:#537063}.bar select{background:white;border:1px solid #acb9ae;border-radius:6px;padding:5px}
+main{display:grid;grid-template-columns:minmax(155px,230px) minmax(0,1fr);gap:42px;padding-top:38px;padding-bottom:60px}nav h2{margin:0;font-size:1.15rem}progress{width:100%;height:7px;accent-color:#205b49;margin-bottom:1em}
+nav button{display:block;text-align:left;width:100%;padding:10px 12px;border:0;background:transparent;color:#435b50;border-radius:5px;line-height:1.5}nav button[aria-current=step]{background:#dceadd;color:#153d30;font-weight:bold}nav small{display:block;margin:8px 0}
+h1{font-size:clamp(1.75rem,4vw,2.8rem);line-height:1.18;margin:.2em 0 .45em;letter-spacing:-.045em}h2,legend{font-size:1.06rem;font-weight:700}h2{margin:1.4em 0 .45em}p{line-height:1.7;margin:.5em 0}a{color:#17583f}.muted,small{color:#52675e;font-size:.9rem}
+.sample{margin:18px 0;padding:14px 18px;background:#e8eee3;border-left:3px solid #537c58;border-radius:0 5px 5px 0}.sample summary{cursor:pointer;font-weight:600}.sample pre{white-space:pre-wrap;font:inherit;line-height:1.65;margin-bottom:0}fieldset{border:0;padding:0;margin:1.1em 0}legend{line-height:1.5;margin-bottom:8px}
+.choice{display:flex;align-items:baseline;gap:9px;padding:10px 14px;margin:7px 0;background:#fff;border:1px solid #c6d2c6;border-radius:7px;line-height:1.55;cursor:pointer}.choice:has(:checked){border-color:#336744;background:#f3f9ed}input{accent-color:#1d5a40}
+.feedback{padding:10px 14px;background:#fcf0dc;border-radius:5px}.feedback.good{background:#e1eee4}.feedback:empty{display:none}
+textarea{width:100%;padding:10px;border:1px solid #adbeb0;border-radius:6px;line-height:1.6;resize:vertical;background:#fff}.actions{margin:18px 0}.actions button,.secondary{border:1px solid #a9bbae;background:white;border-radius:6px;padding:8px 14px}.actions .primary{background:#214f3d;border-color:#214f3d;color:white}.primary:disabled{cursor:default;opacity:.52}#storage:empty{display:none}.tip{border-top:1px solid #cad2c7;margin-top:22px}.result{white-space:pre-wrap;overflow-wrap:anywhere;border-left:3px solid #67846e;padding-left:12px}button[hidden],section[hidden]{display:none}
+@media(max-width:720px){main{display:block;padding:16px}.bar{padding:12px 16px}nav{margin-bottom:24px}nav .links{display:flex;gap:4px;overflow-x:auto}nav button{width:auto;white-space:nowrap}.bar label{font-size:.88rem}progress{margin-bottom:6px}}
+</style></head><body>
+<header><div class="bar"><div class="brand">KnowledgeSync <span>/ Agent 工作课</span></div><label>我用的工具 <select id="client"></select></label></div></header>
+<main><nav aria-label="课程目录"><h2>从工单到周报</h2><small id="progressText"></small><progress id="progress"></progress><div class="links" id="links"></div></nav>
+<article><p id="storage" role="status"></p><section id="lesson"><h1 id="title" tabindex="-1"></h1><p id="intro"></p>
+<details class="sample" id="sample"><summary>查看练习材料</summary><pre id="material"></pre></details>
+<fieldset><legend id="question"></legend><div id="choices"></div></fieldset><p class="feedback" id="feedback" role="status"></p>
+<section id="bench" hidden><h2>试跑一个最小 Harness</h2><p>切换输入，观察同一套规则在哪里停止。这个练习只处理页面里的样例。</p>
+<div class="row"><label>工单样例 <select id="batch"><option value="valid">正常三行</option><option value="duplicate">重复一行</option><option value="missing">一行缺编号</option><option value="empty">空表</option></select></label><button class="secondary" id="runSample">运行样例</button></div>
+<p id="trace" class="result" role="status"></p></section>
+<div class="tip"><h2 id="clientHeading"></h2><p id="tip"></p><a id="source" target="_blank" rel="noopener noreferrer">查看官方操作说明</a></div>
+<h2><label for="draft" id="prompt"></label></h2><p id="guidance" class="muted"></p><textarea id="draft" rows="3" maxlength="4000"></textarea>
+<p class="muted">选对做法，再填写或采用示例草稿，即可完成本课。</p><div class="actions"><button class="secondary" id="example">填入示例草稿</button><button class="primary" id="next"></button></div></section>
+<section id="summary" hidden><h1 tabindex="-1" id="finishTitle">我的任务交接单</h1><p>可以把交接单交给接手的人或 Agent。下面仅包含本课练习，由你决定是否带到实际项目。</p><div class="result" id="result"></div><div class="actions"><button class="primary" id="download">下载 Markdown</button><button id="back">回到练习</button></div></section>
+<noscript>请在浏览器中启用 JavaScript 以进行练习。</noscript></article></main>
+<script>
+"use strict";
+const clients = {
+  "WorkBuddy":"https://cloud.tencent.cn/document/product/1831/134389",
+  "Codex CLI":"https://developers.openai.com/codex/cli/slash-commands/",
+  "Claude Code":"https://code.claude.com/docs/en/best-practices",
+  "Gemini CLI":"https://geminicli.com/docs/cli/session-management/",
+  "其他工具":""
+};
+// Each choice carries its own explanation. A draft is reviewed by the learner.
+const lessons = [
+{key:"scope",title:"给 Agent 刚好够用的上下文",intro:"运营同事想知道本周哪类工单最值得处理。你要写一页周报。先确定交付给谁、统计范围和判断依据。", material:"练习数据 · 6 月 1–7 日\nA01｜登录失败｜已解决\nA02｜重复扣费｜处理中\nA03｜登录失败｜处理中\n上周周报包含旧版「账户异常」分类。通讯录含客户联系方式。",q:"第一次派给 Agent，附哪些材料？",
+options:[["本周三条脱敏工单、日期、统计口径和交付格式","可以。输入足以复算，接手者也知道最后要交付什么。"],["只说「分析一下」，让它自己找材料","它可能拿到上周数据。先圈定日期和文件。"],["把旧周报、通讯录和全部历史记录一起附上","旧分类容易混入口径，联系方式也用不上。"]],
+correct:0,field:"任务简报",guide:"写下读者、输入范围、产出和验收口径。可以改用自己的任务。",example:"给运营写一页周报。只用 6 月 1–7 日三条脱敏工单，按问题分类，列数量、工单编号和一个建议。合计应为 3。"},
+{key:"continue",title:"判断何时继续原对话",intro:"表格刚算好，同事想在同一份周报中补一列处理中数量。继续原对话可以保留已经核实的范围和口径。",material:"当前结果：登录失败 2 条，重复扣费 1 条。\n新要求：保留原分组，补上每组处理中数量。",q:"这次改动该在哪儿做？",
+options:[["每改一列就开新对话，再贴全部历史","这里验收对象和口径都没变，重建上下文会增加遗漏。"],["沿用原对话，点名要改的列，再核对总数","合适。限定差异，原来的分组仍然有效。"],["先派给三个 Agent 各写一版","这是局部修订，核对两行比合并三份报告更直接。"]],correct:1,field:"续聊指令",guide:"指定保留什么、改哪一处，以及如何检查。",example:"沿用日期和分组，只加「处理中」一列。登录失败与重复扣费各有 1 条处理中，总计仍为 3 条工单。"},
+{key:"handoff",title:"带着交接单开新对话",intro:"周报定稿后，你又要设计下季度的分类规则。目标、时间范围和交付物都变了。旧对话中的临时假设很容易被当成新规则。",material:"已确认：本周只有两类问题；样本量为 3。\n未确认：三个样本能否代表整季。\n新交付：分类规则草案与验证方法。",q:"怎样让新任务获得一个合适的起点？",
+options:[["把整段聊天复制到新窗口","会一起复制已废弃的尝试，还可能把一周样本误作整季结论。"],["留在原对话直到达到固定消息数","消息数不能说明目标和证据是否仍然适用。"],["写下已核实事实、证据位置、待确认项和下一步，另开对话","合适。接手者可以回到材料，重新检验适用范围。"]],correct:2,field:"新对话首条消息",guide:"让只读到这一条消息的人也能指出下一步和证据缺口。",example:"设计季度分类草案。输入是本周 A01–A03 样本；两类问题仅在本周成立。先列候选类别和歧义案例，待取得更多周样本后再确定规则。"},
+{key:"build",title:"把一次请求做成可复用的 Agent",intro:"下周还要写周报。把 Agent 定义为可以重复接收输入、调用限定工具并交付结果的任务执行者。Harness 是承载它的运行环境，负责提供上下文、工具权限、执行记录和停止条件。",material:"本周没有上传或群发需求。你能给它一个只读输入目录和一个草稿目录。\n边界测试：一个空文件、一份缺工单编号的表、一份正常三行的表。",q:"哪份运行约定能直接拿去做第一版？",
+options:[["读指定工单，按编号去重，写草稿；缺编号时列出缺项并停止，完成后核对总数","具备输入、动作、输出、边界与停止条件，可以用三个样例分别验证。"],["只写角色设定「你是资深运营」，让它自行决定权限","角色描述没有约束它会读什么、写到哪里，以及什么时候停。"],["给全盘权限并无限重试，直到出现周报文件","文件存在不能证明结果正确，无限重试还可能放大错误。"]],correct:0,field:"Agent 运行约定",guide:"写出输入 → 允许的工具 → 输出 → 失败时怎么办。",example:"只读工单目录，按编号去重，在草稿目录生成周报。空表交付零条结果；缺编号列出缺项，停止发布。正常样例输出两组、合计三条。"},
+{key:"delegate",title:"为第二个 Agent 选择角色",intro:"你现在想为分类规则寻找一个真正独立的方案。稍后验证既有方案时，审阅者需要看到方案本身；两次派活应准备不同的材料。",material:"你手上有三条工单、分类目标、一份尚未验证的规则草稿。\n这次要获得第二个独立方案。",q:"给第二个 Agent 哪一份 brief？",
+options:[["附上你的草稿，请它润色并补充","适合审阅现有草稿，容易让独立方案沿用相同假设。"],["只给共同样本、目标和验收标准，收回方案再对照","可以。让两人分别说明 A01–A03 如何归类，再由主控核实分歧。"],["只告诉它「自由发挥」，不发样本","缺少共同样本，两份方案难以比较。"]],correct:1,field:"派给第二个 Agent 的任务",guide:"用一句话说清角色、允许接触的材料和要交付的证据。",example:"独立设计分类方案，只用 A01–A03。交付类别定义、逐条归属与含糊之处。主控将用相同样本比较，再决定采用哪些规则。"},
+{key:"approval",title:"审批掉线后，从哪一步继续",intro:"周报准备写到飞书时，审批窗口关闭，界面没出现成功回执。请求可能还没发出，也可能已经写入。先查清最后一次动作。",material:"本地：草稿已保存，事件 ID 为 weekly-0607。\n远端：请求超时，尚无送达回执。\n操作要求：同一周报只能创建一次。",q:"重新获得连接后，第一步做什么？",
+options:[["从头执行并再次创建一份文档","第一次可能已成功；重跑有机会写出重复文档。"],["直接把任务标记为完成","缺少目标端证据，可能漏发。"],["按事件标识核查目标和执行记录，再决定补回执或重试缺失步骤","正确。有文档就核对内容并补记结果，确认缺失才重试；仍无法核实时保留待处理状态。"]],correct:2,field:"审批恢复步骤",guide:"区分已写入、确认缺失、暂时无法核实三种结果。",example:"查 weekly-0607 对应文档与运行记录。内容相符就补回执；确认缺失且原授权有效才重试，权限到期则恢复该步授权。无法核实就保留草稿和待传状态。"},
+{key:"verify",title:"验收后，把经验留给下一次",intro:"Agent 返回了一份排版完整的周报。发布前，你需要从实际输入复算，再把这次有效的规则留作下周可用的项目资料。",material:"草稿声称：登录失败 2，重复扣费 2，总计 4。\n原始工单：A01 登录失败，A02 重复扣费，A03 登录失败。",q:"这次应该写下哪条验收结论？",
+options:[["退回草稿：重复扣费应为 1，总计应为 3；修完复算，再归档规则和证据","正确。可重现的证据能帮主控决定是否采用，后续也能复用同一个检查。"],["两名 Agent 都说没问题，可以发布","意见一致不能代替用三条记录复算。"],["先发布再说，所有历史对话都作为以后必读上下文","会发布已知错误，也会让下次任务携带不必要的临时信息。"]],correct:0,field:"验收与归档说明",guide:"留下一个别人可以复做的检查，并写明哪些知识适合长期保留。",example:"A01、A03 属于登录失败，A02 属于重复扣费；2+1=3。修复后用三条记录重测。在项目笔记保留规则、样例和证据位置，把临时讨论留在会话归档。"}
+];
+const tips = {
+ "WorkBuddy":[
+ "新建任务，选择一个练习工作空间，用 @ 引用本周工单或附上脱敏样例，再粘贴下方简报。",
+ "在当前任务的输入框追加要求，写清改哪一列。提交前比对原来的表格。",
+ "另建任务，选回项目工作空间，附交接单和已确认的样本文件。",
+ "在工作空间里分开输入和草稿目录。先让助手描述会读写哪些文件，再用三个样例逐个试跑。",
+ "在另一个任务里只引用原始样本。把交回的草稿留在独立文件里供比较。",
+ "先查看任务记录和飞书目标。将查到的事件标识写进恢复说明，再确认是否需要重新批准写入。",
+ "打开草稿和工单逐项核对。把修订过的分类规则保存为工作空间内可以再次引用的文件。"],
+ "Codex CLI":[
+ "在练习项目目录启动 Codex。点名输入文件和草稿路径，请它先复述验收口径。",
+ "继续当前 CLI 会话，引用刚生成的表格，并让它用已有样本核对新增列。",
+ "先把交接单写入项目内的 Markdown 文件，再用 /new 建立新对话，点名让它读取该文件。",
+ "把长期有效的项目约定放入 AGENTS.md。先用三个小输入跑通，检查实际文件和执行结果。",
+ "可用独立工作目录隔离草稿。使用 KnowledgeSync 的 cast 时，独立方案选 plan，审已有方案选 check。",
+ "核对执行输出和目标文件。若需要再次批准，先核对这次命令的目标、路径和写入范围。",
+ "让 Codex 复算分组，检查报告的实际差异。采用结论前，自己对照三个编号。"],
+ "Claude Code":[
+ "在练习目录启动 Claude Code，指明本周工单与输出格式，并提供一个可复算的期望结果。",
+ "同一目标的局部修订可在当前会话继续。先指出已有草稿，再限定需要修改的列。",
+ "把关键事实和未决项保存为项目文件，另启会话并指出文件路径，请它复述新任务。",
+ "把长期适用的项目约束放入 CLAUDE.md。给出正常、缺字段和空输入三个验收样例。",
+ "需要独立方案时另开任务，只传原始样本；需要审查时提供草稿和原始证据。",
+ "先检查已有输出和工具返回，再决定是否重新批准缺失步骤；记录仍然未知的状态。",
+ "要求提供复算过程和输入编号，回到文件检查计数，将已证实的规则留在项目笔记。"],
+ "Gemini CLI":[
+ "在练习目录打开 Gemini CLI，明确本次所用文件和统计范围，把示例简报作为首条请求。",
+ "同一周报接着改即可。若刚退出，可在同一项目用 gemini --resume 恢复最近会话，先确认标题和任务。",
+ "先保存交接单。为季度规则开启新会话，明确引用交接单中的证据与待确认项。",
+ "把项目约定写在 GEMINI.md，点名输入、草稿目录和停止条件，用三份样例分别检验。",
+ "另一个会话只接收原始样本和验收口径，回收方案后再比较同一工单的分类。",
+ "恢复对应会话只能找回上下文。飞书是否已经写入，仍需查远端和执行记录。",
+ "请它按编号回溯每组数量。修复后再次用三个编号验算，把结论和证据路径保存到项目资料。"],
+ "其他工具":[
+ "创建一个项目或任务，粘贴三条样例。工具支持文件引用时，附指定的工单文件。",
+ "保留当前会话，指定本次需要改动的列，并把上一版当作核对基线。",
+ "把交接单存为 Markdown，再建一个会话；无法引用文件时把交接单贴为首条消息。",
+ "为一个任务写明可用工具、可写目录、输出和停止条件，用三份输入试一次。",
+ "单独开启第二个任务，交付相同输入，在两份答案都到齐后再比较。",
+ "核对最后一次已确认动作，检查目标处是否有相同标识，再处理未确认的步骤。",
+ "用原始样本复算。把通过检查的规则和证据位置保存为下一轮可引用的简短文件。"]
+};
+const $ = id => document.getElementById(id);
+const storageKey="knowledgesync.agent-lab.v1";
+const blank=()=>({client:"WorkBuddy",page:0,answers:{},notes:{}});
+let state=blank();
+function completed(i){const item=lessons[i];return state.answers[item.key]===item.correct && Boolean(state.notes[item.key]?.trim());}
+function allDone(){return lessons.every((_,i)=>completed(i));}
+function load(){
+ try{
+  const s=JSON.parse(localStorage.getItem(storageKey));
+  if(!s || typeof s!=="object")return;
+  if(Object.hasOwn(clients,s.client))state.client=s.client;
+  for(const item of lessons){
+   const answer=s.answers?.[item.key],note=s.notes?.[item.key];
+   if(Number.isInteger(answer)&&answer>=0&&answer<item.options.length)state.answers[item.key]=answer;
+   if(typeof note==="string")state.notes[item.key]=note.slice(0,4000);
+  }
+  if(Number.isInteger(s.page)&&s.page>=0&&s.page<lessons.length)state.page=s.page;
+  if(s.page===lessons.length&&allDone())state.page=s.page;
+ }catch{storageWarning();}
+}
+function storageWarning(){$("storage").textContent="浏览器无法读取或保存这里的进度。可在离开前导出当前草稿。";}
+function save(){try{localStorage.setItem(storageKey,JSON.stringify(state));}catch{storageWarning();}}
+function go(page){state.page=page;save();render();$(page===lessons.length?"finishTitle":"title").focus();}
+function navigation(){
+ const n=lessons.filter((_,i)=>completed(i)).length;
+ $("progress").max=lessons.length;$("progress").value=n;
+ $("progressText").textContent="已完成 "+n+" / "+lessons.length+" 课";
+ const buttons=lessons.map((item,i)=>{
+  const b=document.createElement("button");b.textContent=(completed(i)?"✓ ":"")+item.title;
+  if(i===state.page)b.setAttribute("aria-current","step");
+  b.onclick=()=>go(i);return b;
+ });
+ if(allDone()){const b=document.createElement("button");b.textContent="我的任务交接单";b.onclick=()=>go(lessons.length);buttons.push(b);}
+ $("links").replaceChildren(...buttons);
+}
+function runSample(kind){
+ const rows=[["A01","登录失败"],["A02","重复扣费"],["A03","登录失败"]];
+ if(kind==="duplicate")rows.push([...rows[0]]);
+ if(kind==="missing")rows[1][0]="";
+ if(kind==="empty")rows.length=0;
+ const log=["读取工单：共 "+rows.length+" 行。"];
+ const missing=rows.findIndex(([id])=>!id);
+ if(missing>=0)return [...log,"校验停止：第 "+(missing+1)+" 行缺编号。保留输入，等待补充；草稿尚未生成。"].join("\n");
+ const unique=new Map(rows);
+ log.push("按编号去重："+unique.size+" 个有效编号。");
+ const counts=new Map();
+ for(const category of unique.values())counts.set(category,(counts.get(category)||0)+1);
+ const groups=Array.from(counts,([name,n])=>name+" "+n+" 条");
+ log.push("生成草稿："+(groups.join("，")||"本周零条记录")+"。","验收总数："+unique.size+" 条。停在草稿，等待人工核对。");
+ return log.join("\n");
+}
+$("runSample").onclick=()=>{$("trace").textContent=runSample($("batch").value);};
+$("batch").onchange=()=>{$("trace").textContent="";};
+function tip(){
+ $("clientHeading").textContent="在"+(state.client==="其他工具"?"你的工具":state.client)+"中练习";
+ $("tip").textContent=tips[state.client][state.page];
+ $("source").hidden=!clients[state.client];$("source").href=clients[state.client]||"#";
+}
+function feedback(){
+ const i=state.page,item=lessons[i],answer=state.answers[item.key];
+ $("feedback").textContent=item.options[answer]?.[1]||"";
+ $("feedback").className="feedback"+(answer===item.correct?" good":"");
+ $("next").disabled=!completed(i);
+ $("next").textContent=i<lessons.length-1?"下一课":allDone()?"查看交接单":"继续未完成的练习";
+}
+function draftChanged(){
+ const item=lessons[state.page];state.notes[item.key]=$("draft").value;save();feedback();navigation();
+}
+function handoff(){
+ return ["# 从工单到周报 · 任务交接单","练习工具："+state.client,
+  ...lessons.map(item=>"## "+item.field+"\n"+(state.notes[item.key]?.trim()||"（待填写）"))].join("\n\n");
+}
+function render(){
+ navigation();$("client").value=state.client;
+ const i=state.page,finished=i===lessons.length;
+ $("lesson").hidden=finished;$("summary").hidden=!finished;
+ if(finished){$("result").textContent=handoff();return;}
+ const item=lessons[i];$("bench").hidden=item.key!=="build";$("title").textContent=item.title;$("intro").textContent=item.intro;
+ $("material").textContent=item.material;$("sample").open=true;$("question").textContent=item.q;
+ $("choices").replaceChildren(...item.options.map(([label],idx)=>{
+  const row=document.createElement("label"),r=document.createElement("input");
+  row.className="choice";r.type="radio";r.name="answer";r.checked=state.answers[item.key]===idx;
+  r.onchange=()=>{state.answers[item.key]=idx;save();feedback();navigation();};
+  row.append(r,document.createTextNode(label));return row;
+ }));
+ $("prompt").textContent=item.field;$("guidance").textContent=item.guide;
+ $("draft").value=state.notes[item.key]||"";$("example").disabled=Boolean($("draft").value.trim());
+ tip();feedback();
+}
+function download(){
+ const url=URL.createObjectURL(new Blob([handoff()],{type:"text/markdown;charset=utf-8"}));
+ const a=document.createElement("a");a.href=url;a.download="Agent-任务交接单.md";document.body.append(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+for(const name of Object.keys(clients))$("client").add(new Option(name,name));
+$("client").onchange=e=>{state.client=e.target.value;save();if(state.page<lessons.length)tip();else $("result").textContent=handoff();};
+$("draft").oninput=()=>{draftChanged();$("example").disabled=Boolean($("draft").value.trim());};
+$("example").onclick=()=>{$("draft").value=lessons[state.page].example;draftChanged();$("example").disabled=true;$("draft").focus();};
+$("next").onclick=()=>{
+ if(!completed(state.page))return;
+ if(state.page<lessons.length-1)go(state.page+1);
+ else go(allDone()?lessons.length:lessons.findIndex((_,i)=>!completed(i)));
+};
+$("back").onclick=()=>go(0);$("download").onclick=download;
+const partial=document.createElement("button");partial.className="secondary";partial.textContent="导出当前草稿";partial.onclick=download;
+document.querySelector("#lesson .actions").append(partial);
+load();render();
+</script></body></html>

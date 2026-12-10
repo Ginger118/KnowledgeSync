@@ -1,0 +1,26 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>同步设置 · KnowledgeSync</title><style>
+*{box-sizing:border-box}body{margin:0;background:#f6f7f3;color:#21392d;font:16px/1.55 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+main{max-width:940px;margin:auto;padding:36px 24px 60px}.brand{font-weight:700;color:#315d46;letter-spacing:-.03em}h1{font-size:clamp(32px,5vw,51px);line-height:1.1;letter-spacing:-.045em;margin:25px 0}
+h2,legend,summary{font-size:1.09rem;font-weight:650}fieldset,details,.health{border:1px solid #cbd7c9;background:#fff;border-radius:14px;padding:20px;margin:16px 0}legend{padding:0 8px}
+.options{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}.option{display:flex;align-items:flex-start;gap:10px;padding:14px;border:1px solid #cbd7c9;border-radius:9px;cursor:pointer}
+.option:has(:checked){background:#e2f1e4;border-color:#398456}.option input{margin-top:6px}small{display:block;font-size:13px;color:#4b6254}input{accent-color:#286a42}
+.fields{display:grid;gap:12px;margin:15px 0}.fields label{font-size:14px;font-weight:600}.fields input,.fields textarea{display:block;border:1px solid #afbfb1;border-radius:6px;padding:9px;width:100%;font:15px/1.4 inherit}
+.actions{display:flex;gap:10px;align-items:center;margin-top:20px}button{background:#26593d;color:white;border:none;padding:10px 18px;border-radius:8px;cursor:pointer;font:inherit}
+button.secondary{background:white;color:#264c36;border:1px solid #b8cabd}ul{padding:0;list-style:none}li{display:grid;grid-template-columns:1fr 1fr 1.2fr;gap:9px;padding:8px 0;border-top:1px solid #e2e8e1}
+[role=alert]{color:#922f21}summary{cursor:pointer}@media(max-width:550px){li{grid-template-columns:1fr}.options{grid-template-columns:1fr}}
+</style><main><div class="brand">KnowledgeSync</div><h1>同步设置</h1>$error
+<form method="post"><input type="hidden" name="csrf" value="$csrf"><button class="secondary" name="action" value="learn">打开 Agent 工作课</button></form>
+<form method="post"><input type="hidden" name="csrf" value="$csrf"><input type="hidden" name="revision" value="$revision">
+<fieldset><legend>同步路线</legend><div class="options">$choices</div>
+<p><small>切换后，已有归档中尚未送达新目标的消息也会补传。已写入的笔记会保留。</small></p>
+<label><input type="checkbox" name="paused" $paused> 暂停扫描与投递，保留待传队列</label></fieldset>
+<details><summary>目标位置与飞书连接</summary><div class="fields">
+<label>Obsidian 库路径<input name="vault" value="$vault" placeholder="留空使用独立本机笔记目录"></label>
+<label>飞书 CLI 路径<input name="cli" value="$cli" placeholder="本机 lark-cli 可执行文件的绝对路径"></label>
+<label>飞书知识空间 ID<input name="space" value="$space"></label>
+<label>归档父节点 token<input name="parent" value="$parent"></label><label>导入收件箱，每行一个绝对路径<textarea name="import_dirs" rows="2">$import_dirs</textarea></label></div>
+<small>登录凭据由飞书 CLI 管理。挂载盘暂时离线时可以保留原路径。</small></details>
+<div class="health"><h2>当前送达情况 · $mode</h2><ul>$status</ul></div>
+<div class="actions"><button name="action" value="save">保存设置</button><button class="secondary" name="action" value="close">关闭</button></div>
+</form></main></html>
