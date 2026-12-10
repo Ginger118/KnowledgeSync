@@ -11,10 +11,12 @@ import subprocess
 import sys
 import uuid
 
+import creative
+
 from core import CAST_MARKER, HERE, atomic, now, store
 
 CAST = HERE / "vendor/agent_cast/cast.py"
-SCENES = ("plan", "check", "work", "review", "ask")
+SCENES = ("plan", "check", "work", "review", "ask") + creative.SCENES
 
 
 def engine(root, args, workspace=None):
@@ -32,9 +34,9 @@ def check_engine(proc):
         raise ValueError((proc.stderr or proc.stdout or "Agent Cast 调用失败").strip()[-2400:])
 
 
-def setup(root):
+def setup(root, refresh=False):
     cfg = Path(os.environ.get("AGENT_CAST_CONFIG") or root / "agent-cast/config.json")
-    if not cfg.exists():
+    if refresh or not cfg.exists():
         check_engine(engine(root, ["setup"]))
 
 
@@ -116,6 +118,8 @@ def execute(root, folder, followup=None):
     with exclusive(folder):
         job = load_job(folder)
         previous = job["rounds"]
+        if job.get("desktop"):
+            raise ValueError("桌面任务请使用 cast collect 交回结果")
         if job["status"]=="accepted":
             raise ValueError("该答复已经采用")
         if job["scene"]=="review" and len(previous)>=2:
@@ -125,7 +129,10 @@ def execute(root, folder, followup=None):
         if not previous and followup and job["status"]!="ready":
             raise ValueError("首次执行未完成，请用 retry 重试原任务")
         original = (folder / "original.txt").read_text(encoding="utf-8")
-        current = followup or original
+        visual = job["scene"] in creative.SCENES
+        current = followup or (creative.prepare(folder,job) if visual else original)
+        if visual and followup:
+            current += "\n\n" + creative.BRIEFS[job["scene"]]
         member = previous[-1]["member"] if previous else job["member"]
         session = previous[-1]["session"] if previous else None
         if previous and not session:
@@ -133,7 +140,7 @@ def execute(root, folder, followup=None):
         task_file = folder / "current.txt"
         atomic(task_file, f"{CAST_MARKER}{job['id']}]\n{current}")
         workspace = folder / "workspace"
-        args = ["run", job["scene"], str(workspace), str(task_file)]
+        args = ["run", "work" if visual else job["scene"], str(workspace), str(task_file)]
         for flag, val in [("--to",member),("--me",job["me"]),("--model",job["model"])]:
             if val:
                 args.extend([flag,val])
@@ -142,7 +149,19 @@ def execute(root, folder, followup=None):
         job.update(status="running", last_request=followup, error=None)
         save(folder,job)
         try:
+            if visual:
+                prior = workspace / creative.OUTPUT[job["scene"]]
+                if prior.exists() or prior.is_symlink():
+                    saved = folder / "previous-outputs" / uuid.uuid4().hex / prior.name
+                    saved.parent.mkdir(parents=True)
+                    prior.replace(saved)
             result = unpack_output(engine(root,args,workspace),member)
+            if job["scene"]=="image":
+                result["text"] += "\n\n"+creative.collect_file(folder,"image")
+                job["artifact"]="deliverables/result.png"
+            elif job["scene"]=="design":
+                creative.collect_file(folder,"design")
+                job["artifact"]="deliverables/design.md"
         except BaseException as exc:
             job.update(status="failed",error=str(exc) or type(exc).__name__)
             save(folder,job)
@@ -158,7 +177,7 @@ def execute(root, folder, followup=None):
 def summary(job):
     last = job["rounds"][-1] if job["rounds"] else {}
     return {"id":job["id"],"batch":job["batch"],"scene":job["scene"],"member":last.get("member") or job["member"],
-            "status":job["status"],"rounds":len(job["rounds"]),"task":job["task"],"error":job.get("error")}
+            "artifact":job.get("artifact"),"status":job["status"],"rounds":len(job["rounds"]),"task":job["task"],"error":job.get("error")}
 
 
 def list_jobs(root):
@@ -178,6 +197,8 @@ def accept(root, db, folder, edited):
         if not content:
             raise ValueError("采用的正文为空")
         label = f"协作成员：{last['member']} · 场景：{job['scene']} · 第 {len(job['rounds'])} 轮"
+        if job.get("artifact"):
+            label += f"\n本机协作文件：cast-jobs/{job['id']}/{job['artifact']}"
         if job["materials"]:
             label += "\n来源："+"、".join(job["materials"])
         body = f"{job['task']}\n\n{label}\n\n{content}"
@@ -198,13 +219,17 @@ def add_commands(sub):
     cfg.add_argument("operation",choices=["set","member","models","show"])
     cfg.add_argument("arguments",nargs=argparse.REMAINDER)
     call=cmds.add_parser("run",help="用同一份原始 brief 分别委派给选定的成员")
-    call.add_argument("scene",help="plan | check | work | review | ask 或自定义场景名")
+    call.add_argument("scene",help="design | image | plan | check | work | review | ask 或自定义场景名")
     call.add_argument("question")
     call.add_argument("--entry",type=int,action="append",default=[])
     call.add_argument("--file",type=Path,action="append",default=[])
     call.add_argument("--to",action="append",default=[])
     call.add_argument("--model")
     call.add_argument("--me")
+    call.add_argument("--open",action="store_true",help="打开视觉桌面任务对应的客户端")
+    collect=cmds.add_parser("collect",help="交回桌面生成的图片或设计说明")
+    collect.add_argument("id")
+    collect.add_argument("--file",type=Path)
     cmds.add_parser("list")
     for action in ("show","resume","retry","accept"):
         cmd=cmds.add_parser(action)
@@ -216,6 +241,19 @@ def add_commands(sub):
 
 
 def command(root, db, args):
+    if args.action=="collect":
+        folder=directory(root,args.id)
+        with exclusive(folder):
+            job=load_job(folder)
+            if not job.get("desktop") or job["status"]!="handoff":
+                raise ValueError("只有等待交付的桌面任务可以收件")
+            body=creative.collect_file(folder,job["scene"],args.file)
+            job["artifact"]="deliverables/"+creative.OUTPUT[job["scene"]]
+            job["rounds"].append(dict(member=job["member"],session=None,text=body,at=now(),request=job["task"]))
+            atomic(folder/"answer.md",body+"\n")
+            job.update(status="draft",error=None)
+            save(folder,job)
+            return summary(job)
     if args.action=="agents":
         check_engine(engine(root,["setup"]))
         path=Path(os.environ.get("AGENT_CAST_CONFIG") or root/"agent-cast/config.json")
@@ -231,13 +269,39 @@ def command(root, db, args):
     if args.action=="run":
         if not re.fullmatch("[a-z][a-z0-9-]*",args.scene) or not args.question.strip():
             raise ValueError("需要有效的场景和任务")
-        targets=list(dict.fromkeys(args.to)) or [None]
+        visual=args.scene in creative.SCENES
+        if getattr(args,"open",False) and not visual:
+            raise ValueError("--open 仅用于桌面视觉任务")
+        desktop="gemini-desktop" if args.scene=="image" else "antigravity-desktop"
+        targets=list(dict.fromkeys(args.to))
+        if visual:
+            if not targets:
+                targets=["antigravity" if args.scene=="design" and creative.has_agy(root) and args.me!="antigravity" and not getattr(args,"open",False) else desktop]
+            if len(targets)!=1 or targets[0] not in {"antigravity",desktop}:
+                raise ValueError(f"此场景可选 antigravity 或 {desktop}")
+            if targets==[desktop] and args.model:
+                raise ValueError("请在桌面客户端中选择模型")
+            if getattr(args,"open",False) and targets!=[desktop]:
+                raise ValueError(f"打开桌面请指定 --to {desktop}")
+            if any(p.name.casefold()==creative.OUTPUT[args.scene] for p in args.file):
+                raise ValueError("附件与预留的交付文件同名")
+        targets=targets or [None]
         if args.model and (len(targets)!=1 or not targets[0]):
             raise ValueError("指定模型时请选择一个明确的成员")
-        setup(root)
+        if not visual or targets!=[desktop]:
+            setup(root, refresh=visual)
         materials=inputs(db,args.entry,args.file)
         batch=uuid.uuid4().hex[:12]
         folders=[create(root,args.scene,args.question,t,args.model,args.me,materials,batch) for t in targets]
+        if visual and targets==[desktop]:
+            folder=folders[0]
+            job=load_job(folder)
+            creative.prepare(folder,job)
+            job.update(desktop=True,status="handoff")
+            save(folder,job)
+            opened=creative.open_client(args.scene) if getattr(args,"open",False) else None
+            return [dict(summary(job),brief=str(folder/"brief.md"),workspace=str(folder/"workspace"),
+                         expected_file=creative.OUTPUT[args.scene],opened=opened)]
         def perform(folder):
             try:
                 return execute(root,folder)

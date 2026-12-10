@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "AI 对话归档",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "把当前打开的 ChatGPT、Gemini 正文发送给本机知识库。",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAudgUU4DmNP03nEMhAFCF9JaHY59xmt0zcy8GFemsr/o8L+kAaeiwEGPuxlgUFGdVofMoQNKYx2T5m8MbRI/I3XsgDsonQ/lRKf13Scr9Idjx5+c1oySDyEDPVUbeTGJRQeHi8Ny0ATt95qA8/5fx3aTzpgMaGDRxNvdU3ADj10U9EEkbNowRYpYSgId5FBva425ZNLTzDA26sk1YxxDH34+vPyawoyn4GgVRAr/Amu0mmw3z2GTEVFSJIq0DDtAtVw/CKQWneSPwINuLiO18RdsvSWU5rsWfgdw0WB8x7GO3bw608W6M/y+/GQUCJbY4ArC9JjhZmZCFE83p/EchzwIDAQAB",
   "permissions": [

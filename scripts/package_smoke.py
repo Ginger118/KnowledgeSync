@@ -48,6 +48,13 @@ def smoke(package):
         assert "直连 Obsidian" in (data/"归档面板.html").read_text(encoding="utf-8")
         assert course.resolve().as_uri() in (data/"归档面板.html").read_text(encoding="utf-8")
         assert json.loads(cli("export","--after","0"))["text"]=="中文 🌲"
+        visual,=json.loads(cli("cast","run","image","test prompt"))
+        assert visual["status"]=="handoff" and "Nano Banana" in Path(visual["brief"]).read_text(encoding="utf-8")
+        assert (app/".agents/skills/gemini-design/SKILL.md").is_file()
+        if "macOS" in Path(package).name:
+            assert (app/"Creative.command").is_file()
+        else:
+            assert "action=creative" in (app/"KnowledgeSync.cmd").read_text(encoding="utf-8")
         print("Package CLI smoke passed:",Path(package).name)
 
 

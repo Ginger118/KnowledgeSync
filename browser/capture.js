@@ -1,6 +1,7 @@
 // Only archive text which the signed-in user has opened in a named conversation.
 (() => {
   let timer, currentPath = "", previousSignature = "", lastSignature = "";
+  let handoffPath = "";
   let lastRows = new WeakMap();
   const read = node => (node?.innerText || "").trim();
 
@@ -38,7 +39,10 @@
         items.push({node:turn,id:stable ? (user ? "u-" : "a-")+stable : "",role:user ? "user":"assistant",text});
       }
     }
-    if (!items.length) return;
+    if (items.some(m => m.role === "user" && /^\[KnowledgeSync collaboration [a-f0-9]{12}\]/.test(m.text))) {
+      handoffPath = url.pathname;
+    }
+    if (!items.length || handoffPath === url.pathname) return;
     const signature = items.map(m => m.id+"|"+m.text).join("\u0000");
     if (signature===previousSignature || signature===lastSignature) return;
     const title=document.title.replace(/\s*[-–|]\s*(ChatGPT|Google Gemini)\s*$/i,"").slice(0,150);

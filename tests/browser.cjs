@@ -26,6 +26,10 @@ async function capture(site) {
   assert.deepEqual(Array.from(message.messages,m=>m.text),["问题","答案"]);
   assert.equal(message.source,chat?"ChatGPT":"Gemini");
   message=null;sample();await delay();assert.equal(message,null);
+  const marker="[KnowledgeSync collaboration abcdef123456] example";
+  nodes[0].querySelector=()=>({innerText:marker});
+  nodes[0].querySelectorAll=()=>[{innerText:marker}];
+  sample();await delay();assert.equal(message,null);
   return {source:chat?"ChatGPT":"Gemini",conversation_id:"abc",title:"例子",
     messages:[{id:"id1",text:"答案",role:"assistant",at:new Date().toISOString()}]};
 }

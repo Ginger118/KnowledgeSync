@@ -10,6 +10,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+import creative
 from core import HERE, atomic, config_lock
 from kbsync import initialize
 
@@ -91,7 +92,7 @@ def install():
     runtime=SUPPORT/"app"
     runtime.mkdir(parents=True,exist_ok=True)
     vendor=HERE/"vendor/agent_cast"
-    assets=[vendor/"cast.py",vendor/"agents.json",vendor/"LICENSE",vendor/"UPSTREAM.md",*vendor.glob("scenes/*.md")]
+    assets=[HERE/creative.SKILL,vendor/"cast.py",vendor/"agents.json",vendor/"LICENSE",vendor/"UPSTREAM.md",*vendor.glob("scenes/*.md")]
     for path in [*HERE.glob("*.py"), *(HERE/name for name in ("AGENTS.md","CLAUDE.md","GEMINI.md","README.md","TECHNICAL.md","docs/images/chat-to-notebook.webp")), *(HERE/"browser").glob("*"), HERE/"settings.html", HERE/"Agent-Lab.html", *assets]:
         target=runtime/path.relative_to(HERE)
         if target.resolve()!=path.resolve():
@@ -155,7 +156,7 @@ def reconnect():
 if __name__=="__main__":
     import argparse
     parser=argparse.ArgumentParser()
-    parser.add_argument("action",nargs="?",default="install",choices=["install","stop","settings","once","status","reconnect"])
+    parser.add_argument("action",nargs="?",default="install",choices=["install","stop","settings","once","status","reconnect","creative","design-skill"])
     action=parser.parse_args().action
     if action in {"settings","once","status"}:
         root=state_location()
@@ -168,6 +169,14 @@ if __name__=="__main__":
                 atomic(root/"config.json",json.dumps(cfg,ensure_ascii=False,indent=2))
         sub={"settings":"settings","once":"sync","status":"status"}[action]
         subprocess.run([sys.executable,"-X","utf8",str(HERE/"kbsync.py"),"--root",str(root),sub],check=True)
+    elif action in {"creative","design-skill"}:
+        try:
+            if action == "design-skill":
+                print(creative.install_skill())
+            else:
+                creative.menu(state_location())
+        except (OSError,ValueError) as exc:
+            parser.exit(1, f"{exc}\n")
     elif action=="stop":
         stop()
     elif action=="reconnect":

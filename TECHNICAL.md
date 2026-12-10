@@ -6,7 +6,7 @@
 
 ## 下载与运行
 
-[GitHub Releases](https://github.com/Ginger118/KnowledgeSync/releases/latest) 提供版本化的 macOS、Windows ZIP 和 SHA-256 校验清单。两个包都复用本机 Python 3.9+。归档和同步没有 pip 依赖。要用多 Agent 协作，还需要 Git 以及至少一个已登录的 Agent CLI。
+[GitHub Releases](https://github.com/Ginger118/KnowledgeSync/releases/latest) 提供版本化的 macOS、Windows ZIP 和 SHA-256 校验清单。两个包都复用本机 Python 3.9+。归档和同步没有 pip 依赖。通过 CLI 自动派发多 Agent 任务还需要 Git 和已登录的 Agent CLI。视觉任务也支持桌面交接。
 
 | 平台 | 选择路线 | 单次同步 | 开启定时同步 | 停止定时同步 |
 | --- | --- | --- | --- | --- |
@@ -175,3 +175,24 @@ node tests/browser.cjs
 ```
 
 测试覆盖故障隔离、七天模拟断网、数据库重启、回执丢失、长消息分块、重放去重、保留个人批注、分页、分支过滤、浏览器离线队列、本机消息协议和增量导出。飞书服务端使用模拟端验证故障场景；账号的实际权限以第一次真实写入及回读为准。
+
+## 视觉协作与个人设计 Skill
+
+| 任务 | 默认执行方式 | 交付物 |
+| --- | --- | --- |
+| `design` 美术方向、前端实现 | 已安装可调用的 `agy` 时派给 Antigravity；只有桌面客户端时生成任务单 | UTF-8 的 `design.md`，实现文件保留在任务工作目录供审核 |
+| `image` 封面、插图等位图 | Gemini 桌面交接；也可显式指定已配置的 Antigravity 使用它的出图工具 | `result.png`，最大 32 MiB、6400 万像素 |
+
+在数据目录已初始化的情况下，从发行包目录运行以下命令。若使用其他数据目录，在 `cast` 前添加全局参数 `--root 路径`。
+
+```sh
+python3 kbsync.py cast run design "给第一次归档的用户设计首页，在 design.md 解释取舍" --file index.html
+python3 kbsync.py cast run image "为读书笔记的空书架画一幅 4:3 插画，暖灰纸纹，中央一本半开的书，无字" --open
+python3 kbsync.py cast collect JOB_ID --file "/path/to/downloaded.png"
+python3 kbsync.py cast show JOB_ID
+python3 kbsync.py cast accept JOB_ID
+```
+
+手动交接时，将任务单作为新会话第一条消息发送，打开任务工作目录处理前端文件。输入图片任务时选择 Gemini 的图片生成工具。需要沿用 Antigravity 的工作环境，可显式运行 `cast run image "完整的出图提示词" --to antigravity`。是否能出图取决于账号、模型额度和客户端工具。文字回复或缺少文件会保留失败记录，桌面任务未收件时显示「等待桌面交付」。收件会检查 PNG 结构、尺寸和压缩像素数据，图片内容、文字以及设计质量由主助手或使用者核实。桌面收件记录采用所选渠道，不验证图片的模型来源。
+
+文件保存在 `cast-jobs/JOB_ID/deliverables/`，前端改动在同级 `workspace/`。采用后同步的笔记包含说明及本机相对路径，原图保存在本机。视觉协作按次运行。发行包的 `python3 install.py design-skill` 可把规则安装到当前用户的 Codex skills 目录，在新会话中使用；已有不同内容的个人版本会提示核对。

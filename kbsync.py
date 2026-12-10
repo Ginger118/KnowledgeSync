@@ -195,7 +195,7 @@ def main():
                 out=collaborate.command(root,db,args)
                 if args.action=="accept":
                     run(root,cfg,db)
-                elif args.action in {"run","resume","retry"}:
+                elif args.action in {"run","resume","retry","collect"}:
                     dashboard(root,db,status(root,cfg,db))
             except (ValueError,OSError) as exc:
                 parser.exit(1, f"{exc}\n")

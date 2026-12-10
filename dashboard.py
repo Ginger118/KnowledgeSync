@@ -27,12 +27,16 @@ def dashboard(root, db, state):
         if file.exists():
             href=quote(file.relative_to(root).as_posix()) if file.is_relative_to(root) else file.as_uri()
             notes.append(f'<li><a href="{esc(href)}">{esc(row["title"])}</a><small>{esc(source)} · {esc(day)}</small></li>')
-    states={"ready":"待执行","running":"执行中","draft":"待核实","accepted":"已采用","failed":"失败"}
+    states={"handoff":"等待桌面交付","ready":"待执行","running":"执行中","draft":"待核实","accepted":"已采用","failed":"失败"}
     activity=[]
     for job in list_jobs(root)[:20]:
         title=esc(job["task"][:100])
         if job["rounds"]:
             title=f'<a href="cast-jobs/{esc(job["id"])}/answer.md">{title}</a>'
+        if job["status"]=="handoff":
+            title=f'<a href="cast-jobs/{esc(job["id"])}/brief.md">{title}</a>'
+        if job.get("artifact"):
+            title+=f' · <a href="cast-jobs/{esc(job["id"])}/{esc(job["artifact"])}">查看交付文件</a>'
         activity.append(f'<li>{title}<small>{esc(job["member"] or "按场景选择")} · {esc(states.get(job["status"],job["status"]))} · {esc(job["id"])}</small></li>')
     collaboration="<h2>协作记录</h2><ul>"+"".join(activity)+"</ul>" if activity else ""
     atomic(root/"归档面板.html",f"""<!doctype html><html lang="zh-CN"><meta charset="utf-8">
