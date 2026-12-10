@@ -1,0 +1,7 @@
+__pycache__/
+*.py[cod]
+.DS_Store
+KnowledgeData/
+*.sqlite3*
+.env
+dist/
