@@ -12,7 +12,7 @@ def build(platform,out):
     version=(ROOT/"VERSION").read_text(encoding="ascii").strip()
     if not re.fullmatch(r"\d+\.\d+\.\d+",version):
         raise ValueError("Invalid VERSION")
-    shared=["VERSION","README.md","RELEASE.md","AGENTS.md","GEMINI.md","CLAUDE.md","settings.html","Agent-Lab.html",
+    shared=["VERSION","README.md","TECHNICAL.md","docs/images/chat-to-notebook.webp","RELEASE.md","AGENTS.md","GEMINI.md","CLAUDE.md","settings.html","Agent-Lab.html",
             "core.py","collaborate.py","dashboard.py","filelock.py","install.py","kbsync.py","native.py",
             "routes.py","settings_ui.py","sinks.py","sources.py","browser/capture.js","browser/worker.js",
             "browser/manifest.json","drive/GeminiDrive.gs","vendor/agent_cast/LICENSE","vendor/agent_cast/UPSTREAM.md",
@@ -26,7 +26,8 @@ def build(platform,out):
         for rel in sorted(shared+extra):
             data=(ROOT/rel).read_bytes()
             # Uniform text bytes on Git checkouts with or without core.autocrlf.
-            data=data.replace(b"\r\n",b"\n")
+            if not rel.endswith(".webp"):
+                data=data.replace(b"\r\n",b"\n")
             if rel.endswith(".cmd"):
                 data=data.replace(b"\n",b"\r\n")
             entry=zipfile.ZipInfo("KnowledgeSync/"+rel)

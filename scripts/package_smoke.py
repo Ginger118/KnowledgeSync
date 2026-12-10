@@ -22,6 +22,10 @@ def smoke(package):
         def cli(*args):
             return subprocess.check_output([sys.executable,"-X","utf8",str(app/"kbsync.py"),
                                             "--root",str(data),*args],cwd=app,env=env,encoding="utf-8")
+        for name in ("README.md", "TECHNICAL.md"):
+            assert (app/name).is_file()
+        illustration=Path("docs/images/chat-to-notebook.webp")
+        assert (app/illustration).read_bytes()==(Path(__file__).resolve().parents[1]/illustration).read_bytes()
         course=app/"Agent-Lab.html"
         assert course.is_file() and "我的任务交接单" in course.read_text(encoding="utf-8")
         cli("init")

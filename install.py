@@ -92,7 +92,7 @@ def install():
     runtime.mkdir(parents=True,exist_ok=True)
     vendor=HERE/"vendor/agent_cast"
     assets=[vendor/"cast.py",vendor/"agents.json",vendor/"LICENSE",vendor/"UPSTREAM.md",*vendor.glob("scenes/*.md")]
-    for path in [*HERE.glob("*.py"), *(HERE/name for name in ("AGENTS.md","CLAUDE.md","GEMINI.md","README.md")), *(HERE/"browser").glob("*"), HERE/"settings.html", HERE/"Agent-Lab.html", *assets]:
+    for path in [*HERE.glob("*.py"), *(HERE/name for name in ("AGENTS.md","CLAUDE.md","GEMINI.md","README.md","TECHNICAL.md","docs/images/chat-to-notebook.webp")), *(HERE/"browser").glob("*"), HERE/"settings.html", HERE/"Agent-Lab.html", *assets]:
         target=runtime/path.relative_to(HERE)
         if target.resolve()!=path.resolve():
             atomic(target,path.read_bytes())
