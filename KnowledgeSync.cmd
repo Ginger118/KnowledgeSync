@@ -3,7 +3,7 @@ setlocal DisableDelayedExpansion
 cd /d "%~dp0"
 set "PYTHONUTF8=1"
 echo KnowledgeSync - Windows
-echo   1  Route settings
+echo   1  Schedule manager and settings
 echo   2  Sync once
 echo   3  Install or resume scheduled sync
 echo   4  Stop scheduled sync

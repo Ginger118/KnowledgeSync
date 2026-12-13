@@ -5,13 +5,14 @@ import json
 import os
 import plistlib
 import shlex
-import shutil
+import time
 import subprocess
 import sys
 from pathlib import Path
 
 import creative
-from core import HERE, atomic, config_lock
+from core import HERE, atomic, config, config_lock, file_lock
+from schedule import DEFAULT, describe, mac_trigger, schedule_of
 from kbsync import initialize
 
 HOME=Path.home()
@@ -72,75 +73,138 @@ def write_native(runtime,root):
             atomic(location/"NativeMessagingHosts"/(HOST+".json"),json.dumps(manifest))
 
 
-def agent_plist(runtime,root,interpreter):
-    return {"Label":LABEL,"ProgramArguments":[interpreter,str(runtime/"kbsync.py"),"--root",str(root),"sync","--native"],
-            "StartInterval":300,"RunAtLoad":True,"ProcessType":"Background",
+def agent_plist(runtime,root,interpreter,plan=DEFAULT):
+    return {"Label":LABEL,"ProgramArguments":[interpreter,"-B",str(runtime/"kbsync.py"),"--root",str(root),"sync","--native"],
+            **mac_trigger(plan),"ProcessType":"Background",
             "StandardOutPath":"/dev/null","StandardErrorPath":str(root/"worker-error.log")}
+
+
+def deploy(root):
+    runtime=SUPPORT/"app"
+    runtime.mkdir(parents=True,exist_ok=True)
+    vendor=HERE/"vendor/agent_cast"
+    assets=[HERE/creative.SKILL,vendor/"cast.py",vendor/"agents.json",vendor/"LICENSE",vendor/"UPSTREAM.md",*vendor.glob("scenes/*.md")]
+    for path in [*HERE.glob("*.py"), *(HERE/name for name in ("VERSION","AGENTS.md","CLAUDE.md","GEMINI.md","README.md","TECHNICAL.md","docs/images/chat-to-notebook.webp")), *(HERE/"browser").glob("*"), HERE/"settings.html", HERE/"Agent-Lab.html", *assets]:
+        target=runtime/path.relative_to(HERE)
+        if target.resolve()!=path.resolve():
+            atomic(target,path.read_bytes())
+    atomic(SUPPORT/"data-path.txt",str(root)+"\n")
+    write_native(runtime,root)
+    return runtime
+
+
+def registered():
+    if WINDOWS:
+        from windows_worker import task_enabled
+        return task_enabled()
+    if sys.platform != "darwin":
+        return False
+    name = f"gui/{os.getuid()}/{LABEL}"
+    return subprocess.run(["launchctl","print",name],capture_output=True,timeout=5).returncode==0
+
+
+def register_mac(runtime,root,plan=DEFAULT):
+    agent=HOME/"Library/LaunchAgents"/(LABEL+".plist")
+    domain="gui/"+str(os.getuid())
+    if registered():
+        subprocess.run(["launchctl","bootout",domain+"/"+LABEL],check=True,timeout=15)
+    atomic(agent,plistlib.dumps(agent_plist(runtime,root,sys.executable,plan)))
+    subprocess.run(["launchctl","enable",domain+"/"+LABEL],check=True,timeout=10)
+    subprocess.run(["launchctl","bootstrap",domain,str(agent)],check=True,timeout=15)
+    if not registered():
+        raise RuntimeError("macOS 未能加载计划，请检查登录项和后台活动权限")
+
+
+def register(runtime,root,plan):
+    if WINDOWS:
+        from windows_worker import register_task
+        register_task(runtime,root,plan)
+    else:
+        register_mac(runtime,root,plan)
+
+
+def disable():
+    if WINDOWS:
+        from windows_worker import stop_task
+        stop_task()
+    elif sys.platform == "darwin":
+        domain="gui/"+str(os.getuid())+"/"+LABEL
+        subprocess.run(["launchctl","disable",domain],check=True,timeout=10)
+        if registered():
+            subprocess.run(["launchctl","bootout",domain],check=True,timeout=15)
+    if registered():
+        raise RuntimeError("系统任务仍在运行，请检查系统权限后重试")
+
+
+def change_schedule(root,enabled,plan=None,expected=None,*,detect_vault=False):
+    """Hold the worker lock across OS registration and the config commit.
+    A RunAtLoad process waits for the new configuration before scanning.
+    """
+    with file_lock(root/"sync.lock",wait=False), config_lock(root):
+        _,cfg=config(root)
+        if expected is not None and cfg != expected:
+            raise ValueError("配置已在其他窗口更新，请刷新")
+        previous=schedule_of(cfg)
+        plan=plan or previous
+        active=registered()
+        if active and state_location().resolve()!=root.resolve():
+            raise ValueError("当前系统任务使用其他数据目录，请从已安装的管理器修改")
+        if enabled:
+            if sys.platform == "darwin" and sys.executable.startswith(("/Volumes/", "/private/var/folders/")) and ".app/" in sys.executable:
+                raise ValueError("请先把 KnowledgeSync 拖到「应用程序」，从那里打开再启用计划")
+            if detect_vault and not cfg.get("vault_explicit"):
+                cfg["vault"]=cfg.get("vault") or main_vault()
+            deploy(root)
+        try:
+            if enabled:
+                register(SUPPORT/"app",root,plan)
+                cfg["scheduled_at"]=time.time()
+            else:
+                disable()
+            cfg.update(paused=not enabled,schedule=plan)
+            atomic(root/"config.json",json.dumps(cfg,ensure_ascii=False,indent=2))
+        except (OSError,RuntimeError,subprocess.SubprocessError) as exc:
+            try:
+                if active:
+                    register(SUPPORT/"app",root,previous)
+                elif enabled:
+                    disable()
+            except (OSError,RuntimeError,subprocess.SubprocessError) as rollback:
+                raise RuntimeError("系统计划更新失败，未能恢复原计划，请刷新并检查系统任务") from rollback
+            raise RuntimeError("系统未接受新计划，已保留原设置。请检查后台任务权限") from exc
 
 
 def install():
     os.umask(0o077)
     root=state_location()
     initialize(root)
-    cfg_path=root/"config.json"
-    with config_lock(root):
-        cfg=json.loads(cfg_path.read_text(encoding="utf-8"))
-        cfg["paused"]=False
-        if not cfg.get("vault_explicit"):
-            cfg["vault"]=cfg.get("vault") or main_vault()
-        atomic(cfg_path,json.dumps(cfg,ensure_ascii=False,indent=2))
-    runtime=SUPPORT/"app"
-    runtime.mkdir(parents=True,exist_ok=True)
-    vendor=HERE/"vendor/agent_cast"
-    assets=[HERE/creative.SKILL,vendor/"cast.py",vendor/"agents.json",vendor/"LICENSE",vendor/"UPSTREAM.md",*vendor.glob("scenes/*.md")]
-    for path in [*HERE.glob("*.py"), *(HERE/name for name in ("AGENTS.md","CLAUDE.md","GEMINI.md","README.md","TECHNICAL.md","docs/images/chat-to-notebook.webp")), *(HERE/"browser").glob("*"), HERE/"settings.html", HERE/"Agent-Lab.html", *assets]:
-        target=runtime/path.relative_to(HERE)
-        if target.resolve()!=path.resolve():
-            atomic(target,path.read_bytes())
-    atomic(SUPPORT/"data-path.txt",str(root)+"\n")
-    write_native(runtime,root)
-    if WINDOWS:
-        from windows_worker import register_task
-        register_task(runtime,root)
-    else:
-        register_mac(runtime,root)
-    print("已注册每 5 分钟、登录后运行的同步任务。")
-    print("Obsidian 主库：",cfg.get("vault") or "尚未选定，可修改 config.json 的 vault。")
-    print("网页扩展目录：",runtime/"browser")
+    change_schedule(root,True,detect_vault=True)
+    _,cfg=config(root)
+    print("已注册同步任务，"+describe(schedule_of(cfg))+"。")
+    print("Obsidian 主库：",cfg.get("vault") or "尚未选定，可在同步设置中修改。")
+    print("网页扩展目录：",SUPPORT/"app/browser")
     print("归档与状态：",root)
-    # Report real receipts, including permission and authentication failures.
-    subprocess.run([sys.executable,str(runtime/"kbsync.py"),"--root",str(root),"sync","--retry-now"],check=True)
-
-
-def register_mac(runtime,root):
-    agent=HOME/"Library/LaunchAgents"/(LABEL+".plist")
-    atomic(agent,plistlib.dumps(agent_plist(runtime,root,sys.executable)))
-    domain="gui/"+str(os.getuid())
-    exists=subprocess.run(["launchctl","print",domain+"/"+LABEL],capture_output=True).returncode==0
-    if exists:
-        subprocess.run(["launchctl","bootout",domain+"/"+LABEL],check=True)
-    subprocess.run(["launchctl","enable",domain+"/"+LABEL],check=True)
-    subprocess.run(["launchctl","bootstrap",domain,str(agent)],check=True)
-    subprocess.run(["launchctl","print",domain+"/"+LABEL],stdout=subprocess.DEVNULL,check=True)
 
 
 def stop():
     root=state_location()
-    # Stop scheduled launches before waiting for a previous worker to release its lock.
-    if WINDOWS:
-        from windows_worker import stop_task
-        stop_task()
-    else:
-        domain="gui/"+str(os.getuid())+"/"+LABEL
-        subprocess.run(["launchctl","disable",domain],check=True)
-        if subprocess.run(["launchctl","print",domain],capture_output=True).returncode==0:
-            subprocess.run(["launchctl","bootout",domain],check=True)
     if (root/"config.json").is_file():
-        with config_lock(root):
-            cfg=json.loads((root/"config.json").read_bytes())
-            cfg["paused"]=True
-            atomic(root/"config.json",json.dumps(cfg,ensure_ascii=False,indent=2))
+        change_schedule(root,False)
+    else:
+        disable()
     print("定时任务已停用。归档和待传记录已保留。")
+
+
+def prepare():
+    root=state_location()
+    new=not (root/"config.json").exists()
+    initialize(root)
+    if new and (vault:=main_vault()):
+        with config_lock(root):
+            _,cfg=config(root)
+            cfg["vault"]=vault
+            atomic(root/"config.json",json.dumps(cfg,ensure_ascii=False,indent=2))
+    return root
 
 
 def reconnect():
@@ -159,16 +223,9 @@ if __name__=="__main__":
     parser.add_argument("action",nargs="?",default="install",choices=["install","stop","settings","once","status","reconnect","creative","design-skill"])
     action=parser.parse_args().action
     if action in {"settings","once","status"}:
-        root=state_location()
-        new=not (root/"config.json").exists()
-        initialize(root)
-        if new and (vault:=main_vault()):
-            with config_lock(root):
-                cfg=json.loads((root/"config.json").read_bytes())
-                cfg["vault"]=vault
-                atomic(root/"config.json",json.dumps(cfg,ensure_ascii=False,indent=2))
+        root=prepare()
         sub={"settings":"settings","once":"sync","status":"status"}[action]
-        subprocess.run([sys.executable,"-X","utf8",str(HERE/"kbsync.py"),"--root",str(root),sub],check=True)
+        subprocess.run([sys.executable,"-X","utf8",str(HERE/"kbsync.py"),"--root",str(root),sub,*(["--manual"] if action=="once" else [])],check=True)
     elif action in {"creative","design-skill"}:
         try:
             if action == "design-skill":

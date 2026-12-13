@@ -1,9 +1,10 @@
-# KnowledgeSync 2.3.0
+# KnowledgeSync 2.4.0
 
-新增视觉协作。设计和前端任务可以发给 Antigravity，插图和封面可以交给 Gemini 的 Nano Banana。Mac 打开 `Creative.command`，Windows 主菜单选 `9`。
+**Apple 芯片 Mac 用户请下载 `KnowledgeSync-2.4.0-macOS-arm64.dmg`。** 打开后将 KnowledgeSync 拖到 Applications，推出映像，再从「应用程序」启动。支持 macOS 13 及以上，内置 Python。应用有临时签名，未做 Apple 开发者 ID 签名和公证。首次打开可能需要核对来源和校验值，并在「隐私与安全性」中选择「仍要打开」。
 
-- Antigravity CLI 可以在独立目录工作并交回设计说明。只有桌面应用时，菜单会生成任务单，支持关闭后回来交件。
-- PNG 原图通过文件检查后可在归档面板打开。采用后，笔记中记录设计说明或图片尺寸及相对路径，原文件保存在本机。
-- 视觉协作菜单选 `4` 可以为当前用户安装 Codex 设计 Skill，让其他项目沿用相同分工。
+- 定时任务管理器支持 1 至 1440 分钟间隔、每天或每周指定日期和时间。可以随时暂停、恢复或立即同步一次。
+- 主页显示预计下次执行、归档量和待投递情况。「执行记录」保留最近 100 次的汇总，方便检查投递异常。
+- 升级后请先核对同步路线。已有系统任务请在「编辑计划」中重新保存一次。旧笔记与待传队列会保留。
+- Intel Mac 和 Windows 用户可使用对应 ZIP，需要本机 Python 3.9+。
 
-[入门指南](https://github.com/Ginger118/KnowledgeSync/blob/v2.3.0/README.md) · [技术手册](https://github.com/Ginger118/KnowledgeSync/blob/v2.3.0/TECHNICAL.md)
+[使用说明](https://github.com/Ginger118/KnowledgeSync/blob/v2.4.0/README.md) · [技术手册](https://github.com/Ginger118/KnowledgeSync/blob/v2.4.0/TECHNICAL.md)

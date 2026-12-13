@@ -83,6 +83,11 @@ def connect(root):
       CREATE TABLE IF NOT EXISTS retry(sink TEXT PRIMARY KEY, attempts INTEGER, due REAL, error TEXT);
       CREATE TABLE IF NOT EXISTS remote(k TEXT PRIMARY KEY, doc TEXT, node TEXT);
       CREATE TABLE IF NOT EXISTS input_errors(path TEXT PRIMARY KEY, error TEXT);
+      CREATE TABLE IF NOT EXISTS sync_runs(
+        id INTEGER PRIMARY KEY, started REAL NOT NULL, duration REAL NOT NULL,
+        origin TEXT NOT NULL, outcome TEXT NOT NULL, added INTEGER, pending INTEGER,
+        detail TEXT NOT NULL
+      );
       CREATE TABLE IF NOT EXISTS health(k TEXT PRIMARY KEY, v TEXT);
     """)
     return db

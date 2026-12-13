@@ -120,22 +120,57 @@ def status(root,cfg,db):
     return result
 
 
-def run(root, cfg, db, force=False, native=False):
-    with lock(root):
+def run(root, cfg, db, force=False, native=False, *, manual=False, expected=None):
+    # An explicit one-off from the manager never alters the background schedule.
+    from filelock import file_lock
+    with file_lock(root / "sync.lock", wait=not manual):
         with config_lock(root):
             _,cfg=config(root)
+            if expected is not None and expected != cfg:
+                raise ValueError("配置已在其他窗口更新，请刷新")
             stamp=(root/"config.json").stat().st_mtime_ns
-        if not cfg.get("paused"):
+        if cfg.get("paused") and not manual:
+            return status(root,cfg,db)
+        started, tick = time.time(), time.monotonic()
+        before = db.execute("SELECT count(*) FROM entries").fetchone()[0]
+        origin = "定时" if native else "手动"
+        def record(outcome, detail="", pending=None):
+            with db:
+                added = db.execute("SELECT count(*) FROM entries").fetchone()[0] - before
+                db.execute("""INSERT INTO sync_runs(started,duration,origin,outcome,added,pending,detail)
+                              VALUES(?,?,?,?,?,?,?)""", (started,time.monotonic()-tick,origin,outcome,
+                                                         added,pending,detail))
+                db.execute("DELETE FROM sync_runs WHERE id <= (SELECT MAX(id)-100 FROM sync_runs)")
+        try:
+            active = lambda: (root/"config.json").stat().st_mtime_ns == stamp
             scan(root,cfg,db)
-            dispatch(db,sinks_for(root,cfg),force,lambda:(root/"config.json").stat().st_mtime_ns==stamp)
-        with db:
-            db.execute("INSERT OR REPLACE INTO health VALUES('last_run',?)",(now(),))
-            if native:
-                db.execute("INSERT OR REPLACE INTO health VALUES('native_last_run',?)",(str(time.time()),))
-        result = status(root,config(root)[1],db)
-        atomic(root/"status.json",json.dumps(result,ensure_ascii=False,indent=2)+"\n")
-        dashboard(root,db,result)
-        return result
+            dispatch(db,sinks_for(root,cfg),force,active)
+            with db:
+                db.execute("INSERT OR REPLACE INTO health VALUES('last_run',?)",(now(),))
+                if native:
+                    db.execute("INSERT OR REPLACE INTO health VALUES('native_last_run',?)",(str(started),))
+            result = status(root,config(root)[1],db)
+            atomic(root/"status.json",json.dumps(result,ensure_ascii=False,indent=2)+"\n")
+            dashboard(root,db,result)
+            targets = result["sinks"].values()
+            waiting = sum(s.get("pending",0) for s in targets)
+            issues = []
+            if not active():
+                issues.append("设置已更改")
+            if result["source_errors"]:
+                issues.append("来源解析异常")
+            if result["offline_import_dirs"]:
+                issues.append("收件箱离线")
+            if any(s.get("error") for s in targets):
+                issues.append("投递失败")
+            if result["route"] != "obsidian" and not cfg.get("feishu"):
+                issues.append("飞书未连接")
+            record("需检查" if issues else "待传" if waiting else "已完成"," · ".join(issues),waiting)
+            return result
+        except Exception as exc:
+            db.rollback()
+            record("失败",type(exc).__name__)
+            raise
 
 
 def export_events(db, after, limit, source=None):
@@ -158,6 +193,7 @@ def main():
     sub.add_parser("init")
     sync=sub.add_parser("sync")
     sync.add_argument("--retry-now",action="store_true")
+    sync.add_argument("--manual",action="store_true",help=argparse.SUPPRESS)
     sync.add_argument("--native",action="store_true",help=argparse.SUPPRESS)
     sub.add_parser("status")
     route=sub.add_parser("route",help="查看或切换同步路线")
@@ -206,7 +242,7 @@ def main():
                 print(json.dumps(out,ensure_ascii=False,indent=2))
                 raise SystemExit(1)
         elif args.cmd=="sync":
-            out=run(root,cfg,db,args.retry_now,args.native)
+            out=run(root,cfg,db,args.retry_now,args.native,manual=args.manual and not args.native)
         elif args.cmd=="export":
             for row in export_events(db,args.after,args.limit,args.source):
                 print(json.dumps(dict(row),ensure_ascii=False))

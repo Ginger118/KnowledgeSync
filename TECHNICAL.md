@@ -6,12 +6,13 @@
 
 ## 下载与运行
 
-[GitHub Releases](https://github.com/Ginger118/KnowledgeSync/releases/latest) 提供版本化的 macOS、Windows ZIP 和 SHA-256 校验清单。两个包都复用本机 Python 3.9+。归档和同步没有 pip 依赖。通过 CLI 自动派发多 Agent 任务还需要 Git 和已登录的 Agent CLI。视觉任务也支持桌面交接。
+[GitHub Releases](https://github.com/Ginger118/KnowledgeSync/releases/latest) 提供 Apple 芯片 Mac 的 DMG、macOS 与 Windows 源码 ZIP 及 SHA-256 校验清单。两个 ZIP 都复用本机 Python 3.9+。归档和同步没有 pip 依赖。通过 CLI 自动派发多 Agent 任务还需要 Git 和已登录的 Agent CLI。视觉任务也支持桌面交接。
 
 | 平台 | 选择路线 | 单次同步 | 开启定时同步 | 停止定时同步 |
 | --- | --- | --- | --- | --- |
 | Windows 10/11 | `KnowledgeSync.cmd` 选 1 | 选 2 | 选 3 | 选 4 |
-| macOS | `Settings.command` | `python3 install.py once` | `Install.command` | `Stop.command` |
+| macOS DMG | 打开 KnowledgeSync → 同步设置 | 立即同步 | 编辑计划 → 开启计划 | 暂停计划 |
+| macOS ZIP | `Settings.command` | `python3 install.py once` | `Install.command` | `Stop.command` |
 
 首次使用建议先选路线，再单次同步查看回执。Windows 使用当前用户的计划任务与 HKCU 浏览器注册项。浏览器扩展在 Chrome 或 Edge 的扩展管理页加载已解压的 `app/browser`。普通归档不需要打开设置窗口；若本机限制监听回环地址，可用命令行切换路线，或在交互终端的路线选择菜单中操作。
 
@@ -22,7 +23,7 @@
 | 飞书 → Obsidian | 对应消息等待飞书回执 | 从飞书文档回读的正文，允许落笔前在飞书修订保留标记的文本 |
 | 两端独立 | 本地正常写入，飞书稍后补传 | 源对话正文，沿用旧版行为 |
 
-所有模式都保留本地 SQLite 队列。新配置默认直连 Obsidian，已有 2.0 配置自动沿用原路线。切换目标会补齐该目标尚未收到的历史归档。飞书回读之后已送达的笔记以本地个人编辑为准，本工具的串联路线适用于它自己归档到飞书的对话。要暂停扫描和投递，可以在设置中勾选暂停；要停止系统调度，使用上表的停止入口。浏览器插件另行在扩展管理页启停。
+所有模式都保留本地 SQLite 队列。新配置默认直连 Obsidian，已有 2.0 配置自动沿用原路线。切换目标会补齐该目标尚未收到的历史归档。飞书回读之后已送达的笔记以本地个人编辑为准，本工具的串联路线适用于它自己归档到飞书的对话。在管理器中点「暂停计划」会停止系统调度并保留队列。点「立即同步」会显式运行一次，不重新开启计划。浏览器插件另行在扩展管理页启停。
 
 ```sh
 python3 kbsync.py route
@@ -88,10 +89,32 @@ python3 kbsync.py cast configure models codex
 
 Mac 通过 `Connect-Feishu.command` 恢复登录，Windows 主菜单选 `6`。重新授权后检查飞书的 `delivered` 和 `pending`。飞书已送达数只在回读成功后增加；本地笔记计数单独记录。
 
+## 任务与窗口
+
+「编辑计划」支持间隔 1 至 1440 分钟，也支持按设备本地时间选择一周中的任意多天。间隔任务在 macOS 上使用 `StartInterval` 与 `RunAtLoad`，在 Windows 使用重复时间触发器。指定时刻使用 `StartCalendarInterval` 或每周日历触发器，仅在选定时刻调度。计划时间与笔记按北京时间分日互相独立。系统可能推迟或合并休眠期间的任务，首页下次时间为估计值。
+
+每个系统用户共用一条任务。管理器读取系统注册状态，计划写入 `config.json` 的 `schedule` 字段。编辑已启用计划时会重新注册，注册失败时尝试还原旧计划。修改计划和同步通过同一文件锁互斥。运行期间的手动重复请求会提示稍后重试。SQLite 表 `sync_runs` 仅保留最近 100 次执行的汇总，不存消息正文。浏览器扩展可独立继续把消息写入队列。
+
+DMG 版使用 Swift + WebKit，界面与 Python 通过短生命周期的进程管道通信，无需监听端口。源码 ZIP 管理器使用本机回环地址，闲置 10 分钟或点关闭后退出，重新打开可继续管理。四条路线、执行明细、计划和数据目录在两种入口间共享。
+
+### 构建 DMG
+
+在装有 Xcode 命令行工具和 uv 的 Apple 芯片 Mac 上，在仓库根目录执行以下命令。构建会使用独立 CPython 3.13、标准库与随附许可证，排除第三方 site-packages。验证阶段将映像以只读方式挂载，把应用复制到带空格和中文的目录，推出后校验签名，在临时用户目录内测试渲染、保存计划和手动同步，并启动 WebKit 界面自检。
+
+```sh
+uv python install 3.13
+runtime=$(uv python find --managed-python 3.13)
+python3 scripts/dmg.py --python-home "$(dirname "$(dirname "$runtime")")" --mount-test
+```
+
 ## macOS 安装与浏览器接入
 
-1. 在 Finder 里打开解压后的 `Install.command`。它复用已建归档、现有的飞书 CLI 配置和当前打开的 Obsidian 库，注册一个每五分钟运行的用户级登录任务。系统询问是否允许访问“文稿”时，允许访问才能写入主库。如果 macOS 阻止打开下载的脚本，可以在解压目录的终端运行 `zsh Install.command`。使用 Python 3.9 或更新版本。
-2. 看安装结束时的送达计数。飞书显示授权到期时打开 `Connect-Feishu.command`，在飞书官方页面完成授权。授权返回后会立即重传。若提示空间权限不足，应确认当前飞书身份能编辑目标位置；更换身份不会自动更换归档目标。
+DMG 版支持 macOS 13 及以上的 Apple 芯片设备。拖入「应用程序」并从那里启动后，在「同步设置」中确认路径，先执行一次同步，再按需开启计划。不要把系统任务指向只读的磁盘映像。已安装旧版时先核对数据目录，再重新保存计划。移除应用前请暂停计划。当前应用仅有临时签名，尚未经过 Apple 公证。首次启动与源码 ZIP 备选方式见[安装与升级](README.md#安装与升级)。
+
+以下脚本入口位于 macOS 源码 ZIP 中。
+
+1. 在 Finder 里打开解压后的 `Install.command`。它复用已建归档、现有的飞书 CLI 配置和当前打开的 Obsidian 库，按已保存计划注册用户级任务，默认每五分钟运行。系统询问是否允许访问“文稿”时，允许访问才能写入主库。如果 macOS 阻止打开下载的脚本，可以在解压目录的终端运行 `zsh Install.command`。使用 Python 3.9 或更新版本。
+2. 在管理器中查看送达计数。飞书显示授权到期时打开 `Connect-Feishu.command`，在飞书官方页面完成授权。授权返回后会立即重传。若提示空间权限不足，应确认当前飞书身份能编辑目标位置；更换身份不会自动更换归档目标。
 3. 需要收普通 ChatGPT 或 Gemini 网页对话时，到 Chrome 的 `chrome://extensions` 打开开发者模式，点“加载已解压的扩展程序”，选择安装器显示的 `~/Library/Application Support/KnowledgeSync/app/browser`。Edge 可在 `edge://extensions` 操作。刷新已有对话标签页，使扩展生效。扩展图标显示“待传”表示浏览器仍保留着待交给本机的数据，点击图标可立即重试。
 4. 飞书目标由当前配置中的知识空间与父节点决定。笔记写到 Obsidian 的 `归档笔记/AI 对话/年-月/来源/`。同一会话在同一天汇为一篇。工具只追加新文本和修订版，重写已有笔记时先在库外保存备份。可以直接在笔记中加自己的批注。
 
