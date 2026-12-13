@@ -89,6 +89,50 @@ def make_app(path, archive, source, version, temp):
     check_worker(path,temp/"clean-home")
 
 
+def normalize_finder_positions(raw):
+    """Remove makehybrid's (-1,-1) icon locations before compressing its HFS+ image.
+
+    A nonempty FinderInfo attribute on an app resource fails strict signature
+    verification after a Finder copy. Only touch catalog records of the new
+    single-extent image, never a mounted volume, file payload or symlink.
+    """
+    data=bytearray(raw.read_bytes())
+    def number(offset,length=4):
+        return int.from_bytes(data[offset:offset+length],"big")
+    def require(ok):
+        if not ok:
+            raise ValueError("Unexpected makehybrid HFS+ layout")
+    require(data[1024:1026]==b"PM" and data[1072:1081]==b"Apple_HFS")
+    start=number(1032)*512
+    header=start+1024
+    require(data[header:header+2]==b"H+")
+    block=number(header+40)
+    fork=header+272   # HFSPlusVolumeHeader.catalogFile
+    catalog=start+block*number(fork+16)
+    blocks=number(fork+12)
+    require(blocks==number(fork+20) and catalog+blocks*block<=len(data))
+    size=number(catalog+32,2)
+    leaf=number(catalog+24)
+    seen=set()
+    while leaf:
+        require(size>=512 and (leaf+1)*size<=blocks*block and leaf not in seen)
+        seen.add(leaf)
+        pos=catalog+leaf*size
+        require(data[pos+8]==255)
+        for i in range(number(pos+10,2)):
+            key=pos+number(pos+size-2*(i+1),2)
+            record=key+2+number(key,2)
+            require(pos+14<=key<record<pos+size)
+            if number(record,2) not in (1,2):  # skip catalog thread records
+                continue
+            info=record+48
+            require(info+32<=pos+size)
+            if data[info:info+32]==bytes(10)+b"\xff"*4+bytes(18):
+                data[info+10:info+14]=bytes(4)
+        leaf=number(pos)
+    raw.write_bytes(data)
+
+
 def verify_image(dmg,temp):
     mount=temp/"mount"
     mount.mkdir()
@@ -129,6 +173,7 @@ def main():
         # A single HFS+ partition can be authored without a writable disk mount.
         raw=temp/"raw.dmg"
         call("hdiutil","makehybrid","-hfs","-hfs-volume-name","KnowledgeSync","-o",raw,stage)
+        normalize_finder_positions(raw)
         call("hdiutil","convert",raw,"-format","UDZO","-ov","-o",dmg)
         call("hdiutil","verify",dmg)
         if args.mount_test:
