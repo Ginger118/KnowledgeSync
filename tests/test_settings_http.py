@@ -51,7 +51,14 @@ class SettingsHTTPTests(unittest.TestCase):
                     assert "204 No Content" in call("POST",host,{"csrf":token,"action":"learn"})
                     opened.assert_called_once_with((APP/"Agent-Lab.html").as_uri())
                 assert (root/"config.json").read_bytes()==before and not self.finished
-                res=call("POST",host,{"csrf":token,"revision":revision(cfg),"route":"feishu","action":"save"})
+                plan={"csrf":token,"revision":revision(cfg),"action":"plan","kind":"interval","minutes":"15"}
+                with patch("install.registered",return_value=False):
+                    res=call("POST",host,plan)
+                    assert "每 15 分钟" in res and not self.finished
+                    assert "400 Bad Request" in call("POST",host,plan)
+                    res=call("POST",host,{"csrf":token,"revision":revision(config(root)[1]),"route":"feishu","action":"preferences","view":"settings"})
+                    assert 'data-page="settings"' in res and not self.finished
+                    res=call("POST",host,{"csrf":token,"action":"close"})
                 assert "200 OK" in res
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp)

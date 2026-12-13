@@ -1,26 +1,310 @@
-<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>同步设置 · KnowledgeSync</title><style>
-*{box-sizing:border-box}body{margin:0;background:#f6f7f3;color:#21392d;font:16px/1.55 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
-main{max-width:940px;margin:auto;padding:36px 24px 60px}.brand{font-weight:700;color:#315d46;letter-spacing:-.03em}h1{font-size:clamp(32px,5vw,51px);line-height:1.1;letter-spacing:-.045em;margin:25px 0}
-h2,legend,summary{font-size:1.09rem;font-weight:650}fieldset,details,.health{border:1px solid #cbd7c9;background:#fff;border-radius:14px;padding:20px;margin:16px 0}legend{padding:0 8px}
-.options{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}.option{display:flex;align-items:flex-start;gap:10px;padding:14px;border:1px solid #cbd7c9;border-radius:9px;cursor:pointer}
-.option:has(:checked){background:#e2f1e4;border-color:#398456}.option input{margin-top:6px}small{display:block;font-size:13px;color:#4b6254}input{accent-color:#286a42}
-.fields{display:grid;gap:12px;margin:15px 0}.fields label{font-size:14px;font-weight:600}.fields input,.fields textarea{display:block;border:1px solid #afbfb1;border-radius:6px;padding:9px;width:100%;font:15px/1.4 inherit}
-.actions{display:flex;gap:10px;align-items:center;margin-top:20px}button{background:#26593d;color:white;border:none;padding:10px 18px;border-radius:8px;cursor:pointer;font:inherit}
-button.secondary{background:white;color:#264c36;border:1px solid #b8cabd}ul{padding:0;list-style:none}li{display:grid;grid-template-columns:1fr 1fr 1.2fr;gap:9px;padding:8px 0;border-top:1px solid #e2e8e1}
-[role=alert]{color:#922f21}summary{cursor:pointer}@media(max-width:550px){li{grid-template-columns:1fr}.options{grid-template-columns:1fr}}
-</style><main><div class="brand">KnowledgeSync</div><h1>同步设置</h1>$error
-<form method="post"><input type="hidden" name="csrf" value="$csrf"><button class="secondary" name="action" value="learn">打开 Agent 工作课</button></form>
-<form method="post"><input type="hidden" name="csrf" value="$csrf"><input type="hidden" name="revision" value="$revision">
-<fieldset><legend>同步路线</legend><div class="options">$choices</div>
-<p><small>切换后，已有归档中尚未送达新目标的消息也会补传。已写入的笔记会保留。</small></p>
-<label><input type="checkbox" name="paused" $paused> 暂停扫描与投递，保留待传队列</label></fieldset>
-<details><summary>目标位置与飞书连接</summary><div class="fields">
-<label>Obsidian 库路径<input name="vault" value="$vault" placeholder="留空使用独立本机笔记目录"></label>
+<!doctype html>
+<html lang="zh-CN" data-native="$native" data-page="$view">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-$csrf'; connect-src 'self'; form-action 'self'; base-uri 'none'">
+<title>KnowledgeSync · 同步管理</title>
+<style>
+:root{--ink:#182e28;--green:#16634f;--muted:#657770;--line:#dfe7e2;--paper:#f6f8f6;--mint:#e2f1ea;--shadow:0 2px 4px #183c3004}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;background:var(--paper);color:var(--ink);font-variant-numeric:tabular-nums}
+button,input,select,textarea{font:inherit;color:inherit;accent-color:var(--green)}
+button{display:inline-flex;justify-content:center;align-items:center;gap:8px;border:1px solid transparent;border-radius:9px;background:none;cursor:pointer;font-weight:530;padding:9px 14px;line-height:1.4;transition:background .16s,border-color .16s}
+button:hover{background:#e9efeb}button:disabled{opacity:.55;cursor:default}
+:focus-visible{outline:3px solid #72b79e;outline-offset:2px}
+.primary{background:var(--green);color:white;box-shadow:0 2px 4px #07412c15}.primary:hover{background:#0b503e}
+.secondary{background:#ffffffec;border-color:#cdded6}.secondary:hover{border-color:#80a895;background:white}
+h1,h2,h3,p,ul{margin:0}h1{font-size:27px;letter-spacing:-.7px;line-height:1.25}h2{font-size:17px;letter-spacing:-.2px}
+small,.muted{display:block;color:var(--muted);font-size:13px;font-weight:400}
+svg.i{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linejoin:round;stroke-linecap:round}
+aside{position:fixed;inset:0 auto 0 0;background:#fff;border-right:1px solid var(--line);width:215px;display:flex;flex-direction:column;padding:27px 15px 20px;overflow:auto}
+.brand{display:flex;gap:9px;align-items:center;padding:0 5px 37px;font-size:18px;letter-spacing:-.75px;font-weight:680}
+.logo{width:34px;height:34px}
+nav,.tools{display:grid;gap:5px}
+aside button{justify-content:flex-start;gap:12px;width:100%;color:#53655e;padding:12px 15px}
+nav button[aria-current=page]{background:var(--mint);color:var(--green);font-weight:650}
+.tools{border-top:1px solid var(--line);padding-top:17px;margin-top:20px}
+.tools .i:last-child:not(:first-child){margin-left:auto;width:14px;opacity:.7}
+footer{margin-top:auto;padding-top:24px}footer small{font-size:12px;padding:10px 15px 0}
+main{max-width:1180px;margin:0 auto;padding:32px clamp(22px,3.4vw,50px) 45px}
+.content{margin-left:215px}header,.row,.spread{display:flex;gap:10px;align-items:center}header,.spread{justify-content:space-between}
+header{margin-bottom:24px}header small{margin-top:6px}.square{padding:10px}.text{color:var(--green);font-size:13px;padding:6px 9px}
+.panel,.hero{background:white;box-shadow:var(--shadow);border:1px solid var(--line);border-radius:17px;overflow:hidden}
+.hero{isolation:isolate;position:relative;background:linear-gradient(110deg,#e5f3ea,#eaf5ef 50%,#d8ebe2);border-color:#d5e7dd;padding:24px 28px}
+.landscape{-webkit-mask-image:linear-gradient(90deg,transparent,#000 36%);mask-image:linear-gradient(90deg,transparent,#000 36%);width:auto;height:100%;position:absolute;right:0;bottom:0;z-index:-2;pointer-events:none}
+.hero:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#e7f4ec 5%,#e7f4eced 29%,#e7f4ec00 64%)}
+.hero h2{font-size:14px;font-weight:600;color:#315b4d}.hero h3{font-size:clamp(27px,3vw,35px);line-height:1.32;letter-spacing:-1px;margin:13px 0 4px;max-width:80%;color:#103f32}
+.hero p{color:#47665b;font-size:13px;white-space:pre-wrap}.hero .buttons{margin-top:21px}.hero button{font-size:13px}
+.tag{display:inline-flex;gap:6px;align-items:center;font-size:12px;font-weight:550;line-height:1.5;border-radius:20px;padding:3px 9px;white-space:nowrap}
+.tag:before{content:"";height:6px;width:6px;border-radius:100%;background:currentColor}
+.ok{background:#daf1e4;color:#14644a}.off{background:#ffffffc9;color:#5c6b65}.warn,.caution{background:#fff3dc;color:#885413}.bad,.danger{background:#fbe9e4;color:#963d2c}
+.metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:18px 0;gap:16px}
+.metric{padding:18px 21px}.metric .row{color:#53685f;font-size:13px;gap:8px}.metric svg{color:var(--green)}
+.metric b{display:block;font-size:25px;margin-top:9px;letter-spacing:-.6px;line-height:1.3;font-weight:610;overflow-wrap:anywhere}
+.metric:last-child b{font-size:21px;line-height:1.55}.metric small{margin-top:6px;font-size:12px;overflow-wrap:anywhere}
+.pad{padding:21px 23px}.history .spread{padding:17px 21px 14px}
+table{width:100%;border-collapse:collapse;text-align:left;font-size:13px}
+th,td{padding:12px 11px;border-top:1px solid #edf1ee}th{background:#fafbfa;color:var(--muted);font-size:12px;font-weight:500;padding-block:9px}
+th:first-child,td:first-child{padding-left:22px}td:last-child{max-width:180px}td small{font-size:12px;overflow-wrap:anywhere;margin-top:2px}
+.empty{padding:12px 18px 33px;text-align:center}.empty .i{display:block;color:#31705a;background:#e9f4ed;width:42px;height:42px;padding:10px;margin:0 auto 12px;border-radius:14px}
+.empty small{margin:4px 0}.empty .text{margin-top:6px}
+.banner{padding:11px 16px;display:flex;align-items:center;border-radius:10px;margin-bottom:15px;font-size:13px;overflow-wrap:anywhere}
+.good{background:#dbefe4;color:#185b44}.caution{width:100%;justify-content:flex-start}.caution:hover{background:#ffeac5}
+.options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px 0 10px}
+.option{display:flex;align-items:flex-start;gap:9px;padding:14px;border:1px solid var(--line);border-radius:11px;cursor:pointer}
+.option:has(:checked){background:#f0f8f3;border-color:#559580}.option input{margin-top:5px}.option small{margin-top:4px}
+.settings{display:grid;gap:17px}.fields{display:grid;gap:14px;margin-top:15px}
+.fields label,.field{font-weight:550;font-size:13px}
+input:not([type=radio],[type=checkbox]),textarea,select{border:1px solid #cbd9d2;border-radius:8px;padding:10px 12px;background:#fff;min-width:0;font-weight:400;width:100%;font-size:14px}
+.fields input,.fields textarea{display:block;margin-top:6px}summary{cursor:pointer;font-weight:600}
+ul{padding:0;list-style:none}li{display:grid;grid-template-columns:.8fr 1fr 1fr;font-size:13px;gap:12px;padding:13px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.path{margin-top:14px;overflow-wrap:anywhere}.actions{display:flex;justify-content:flex-end;gap:9px;margin-top:23px}
+.sticky{position:sticky;bottom:0;margin:0;padding:12px 0;background:var(--paper)}
+dialog{border:0;max-width:min(450px,95vw);width:100%;box-shadow:0 22px 90px #11362e30;border-radius:21px;padding:25px;color:var(--ink)}
+dialog::backdrop{background:#162e2942;backdrop-filter:blur(4px)}dialog h2{font-size:20px}
+.segment{display:grid;grid-template-columns:1fr 1fr;padding:4px;background:#f0f3f1;border-radius:11px;margin:20px 0}
+.segment button{padding:8px;font-size:13px;color:var(--muted)}
+.segment button[aria-pressed=true]{background:white;color:var(--green);box-shadow:0 1px 5px #254d4021}
+.chips,.days{display:flex;gap:6px;margin:12px 0 18px;flex-wrap:wrap}
+.chips button{font-size:12px;background:#f3f6f4;border:1px solid var(--line);padding:5px 10px}
+.chips button[aria-pressed=true],.days input:checked+span{background:var(--mint);color:var(--green);border-color:#8cb9a9}
+.days{display:grid;grid-template-columns:repeat(7,1fr)}
+.days label{position:relative;cursor:pointer}.days input{position:absolute;opacity:0}
+.days span{display:grid;place-content:center;border:1px solid var(--line);border-radius:9px;padding:9px 0}.days input:focus-visible+span{outline:2px solid var(--green)}
+.time input{max-width:150px}dialog small{margin-top:16px}
+[data-page=home] tbody tr:nth-child(n+5),[data-page=logs] .home,[data-page=settings] .history,[data-page=settings] .home,
+html:not([data-page=settings]) .settings,html:not([data-page=logs]) .logs,html:not([data-native=yes]) .picker,[hidden]{display:none!important}
+.busy{cursor:progress}.busy button{pointer-events:none}.busy [data-do=once] svg{animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media(max-width:950px){
+  aside{width:187px;padding-inline:10px}.brand{font-size:16px;gap:6px}.logo{width:30px}
+  .content{margin-left:187px}.metrics{gap:10px}.metric{padding:15px}.metric:last-child b{font-size:18px}
+  .landscape{right:-75px}.hero:before{background:linear-gradient(90deg,#e7f4ec 9%,#e7f4eced 33%,#e7f4ec00 74%)}
+}
+@media(max-width:780px){
+  aside{position:static;width:auto;flex-direction:row;align-items:center;flex-wrap:wrap;padding:14px 18px 9px;gap:8px;border:0;border-bottom:1px solid var(--line)}
+  .brand{padding:0;margin-right:auto}nav,.tools,footer{display:flex;align-items:center;margin:0;padding:0;border:0;gap:2px}
+  aside button{padding:9px;width:auto}nav{order:4;width:100%;justify-content:space-between}nav button{flex:1;gap:6px}
+  .tools span,.tools .i:last-child,footer small,footer span{display:none}
+  .content{margin:0}main{padding:22px 18px 35px}.metric b{font-size:22px}
+}
+@media(max-width:590px){
+  h1{font-size:23px}header{margin-bottom:16px}.hero{padding:20px}.hero h3{max-width:100%;font-size:26px}
+  .hero p{max-width:78%}.landscape{right:-85px;height:78%}.hero:before{background:linear-gradient(90deg,#e7f4ec 15%,#e7f4ecde 47%,#e7f4ec11)}
+  .metrics{grid-template-columns:1fr 1fr;gap:9px;margin:12px 0}.metric:last-child{grid-column:span 2;display:flex;align-items:center;justify-content:space-between}
+  .metric:last-child small{display:none}.metric:last-child b{margin:0;font-size:16px}.metric .row{gap:6px}
+  .metric small{font-size:11px}.history .spread,.pad{padding:16px}
+  th,td{padding:10px 6px;font-size:12px}th:first-child,td:first-child{padding-left:12px}th:nth-child(4),td:nth-child(4),th:nth-child(5),td:nth-child(5){display:none}
+  .options,li{grid-template-columns:1fr}.row{gap:7px}.primary,.secondary{padding:9px 12px}nav button{font-size:13px;padding-inline:3px}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
+<defs>
+<symbol id="time" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+<symbol id="logs" viewBox="0 0 24 24"><path d="M3 10a9 9 0 1 1 1 7M3 4v6h6m3-3v5l3 2"/></symbol>
+<symbol id="settings" viewBox="0 0 24 24"><path d="M4 7h9m5 0h2M4 17h2m5 0h9"/><circle cx="15.5" cy="7" r="2.5"/><circle cx="8.5" cy="17" r="2.5"/></symbol>
+<symbol id="book" viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></symbol>
+<symbol id="folder" viewBox="0 0 24 24"><path d="M2 6a2 2 0 0 1 2-2h5l3 3h8q2 0 2 2v9q0 2-2 2H4q-2 0-2-2Z"/></symbol>
+<symbol id="exit" viewBox="0 0 24 24"><path d="M10 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h5m-1-8h12m-5-5 5 5-5 5"/></symbol>
+<symbol id="out" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></symbol>
+<symbol id="sync" viewBox="0 0 24 24"><path d="M3 10a9 9 0 0 1 15-5l3 3m0-6v6h-6m6 6a9 9 0 0 1-15 5l-3-3m0 6v-6h6"/></symbol>
+<symbol id="refresh" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6l2 2m0-6v6h-6"/></symbol>
+<symbol id="edit" viewBox="0 0 24 24"><path d="m15 5 4 4M4 16 17 3a2 2 0 0 1 3 3L7 19l-4 1Zm9 4h8"/></symbol>
+<symbol id="play" viewBox="0 0 24 24"><path d="M6 5q0-2 2-1l12 7q1.5 1 0 2L8 20q-2 1-2-1Z"/></symbol>
+<symbol id="pause" viewBox="0 0 24 24"><path stroke-width="3" d="M8 5v14m8-14v14"/></symbol>
+<symbol id="box" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="5" rx="1.5"/><path d="M4 10v9q0 1 1 1h14q1 0 1-1v-9m-10 3h4"/></symbol>
+<symbol id="cloud" viewBox="0 0 24 24"><path d="M6 18a5 5 0 0 1-.5-10A7 7 0 0 1 19 10a4 4 0 0 1-1 8m-6 3V11m-4 4 4-4 4 4"/></symbol>
+<symbol id="x" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+</defs></svg>
+<aside>
+<div class="brand"><svg class="logo" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#16634f"/><path d="m6 13 12-6 12 6-12 6Z" fill="#fff"/><path d="m7 18 11 5.5L29 18M7 23.5 18 29l11-5.5" stroke="#b1ebcc" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>KnowledgeSync</div>
+<nav aria-label="同步管理">
+<button data-view="home"><svg class="i"><use href="#time"/></svg>定时任务</button>
+<button data-view="logs"><svg class="i"><use href="#logs"/></svg>执行记录</button>
+<button data-view="settings"><svg class="i"><use href="#settings"/></svg>同步设置</button>
+</nav>
+<div class="tools">
+<button data-do="archive" title="打开归档面板"><svg class="i"><use href="#folder"/></svg><span>归档面板</span><svg class="i"><use href="#out"/></svg></button>
+<button data-do="learn" title="打开 Agent 工作课"><svg class="i"><use href="#book"/></svg><span>Agent 工作课</span><svg class="i"><use href="#out"/></svg></button>
+</div>
+<footer><button data-do="close" title="关闭窗口，保留系统计划"><svg class="i"><use href="#exit"/></svg><span>关闭窗口</span></button><small>KnowledgeSync　v$version</small></footer>
+</aside>
+<div class="content"><main>
+<header>
+<div><h1 class="home">定时任务</h1><h1 class="logs">执行记录</h1><h1 class="settings">同步设置</h1>
+<small class="home">$date</small><small class="logs">最近 100 次同步 · 本机时间</small></div>
+<div class="row"><button class="square secondary" data-do="refresh" aria-label="刷新状态" title="刷新状态"><svg class="i"><use href="#refresh"/></svg></button>
+<button class="primary" data-do="once"><svg class="i"><use href="#sync"/></svg><span>立即同步</span></button></div>
+</header>
+<div id="feedback">$message</div>
+<div class="home">$issues
+<section class="hero">
+<svg class="landscape" viewBox="0 0 520 230" aria-hidden="true">
+<defs>
+<linearGradient id="fog" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#aed9c9"/><stop offset="1" stop-color="#e5f3e9"/></linearGradient>
+<linearGradient id="ridge" x1="0" x2=".4" y1=".1" y2="1"><stop stop-color="#438a79"/><stop offset="1" stop-color="#a0d2bb"/></linearGradient>
+<linearGradient id="hill" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#478876"/><stop offset="1" stop-color="#155648"/></linearGradient>
+<path id="pine" d="M0 0-4 13-2 12-7 22-4 21-9 31-5 30-12 44H-1V50H1V44H12L5 30 9 31 4 21 7 22 2 12 4 13Z"/>
+<g id="grove"><use href="#pine" transform="translate(0 11) scale(.75)"/><use href="#pine" x="11"/><use href="#pine" transform="translate(23 15) scale(.68)"/><use href="#pine" transform="translate(33 7) scale(.88)"/><use href="#pine" transform="translate(41 18) scale(.65)"/></g>
+</defs>
+<circle cx="367" cy="78" r="39" fill="#fff7d8"/><circle cx="367" cy="78" r="47" fill="none" stroke="#fffae3" opacity=".75"/>
+<path d="M0 157 91 113 115 121 160 103 187 116 214 97 238 107 267 89 279 95 311 81 329 93 364 75 392 91 406 88 439 106 520 81V230H0" fill="url(#fog)"/>
+<path d="M110 175Q218 135 275 128T402 94Q413 89 439 92T520 63V180Z" fill="#8ec4b2"/>
+<path d="M0 97Q81 78 177 126T365 163H0" fill="#b0d7c6"/>
+<path d="M208 167Q303 132 367 127T520 84V201H208" fill="url(#ridge)"/>
+<path d="M0 127Q77 114 146 132T304 169H0" fill="#79b6a1"/>
+<path d="M0 164H520V230H0" fill="#c3e4d6"/>
+<path d="M184 169H371M298 173H409M219 184H354M264 178H330M277 189H362M192 195H286M308 202H376" stroke="#fafbf0" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M0 172Q102 134 200 174T378 230H0" fill="#8fc3aa"/>
+<g fill="#509984"><use href="#grove" transform="translate(352 140) scale(.55)"/><use href="#grove" transform="translate(380 122) scale(.9)"/><use href="#grove" transform="translate(420 101) scale(1.15)"/></g>
+<path d="M245 230Q322 199 364 182T445 152L520 124V230" fill="url(#hill)"/>
+<g fill="#2e7664"><use href="#grove" transform="translate(384 135) scale(1.1)"/><use href="#grove" transform="translate(457 76) scale(1.65)"/></g>
+<path d="M333 230Q393 195 423 189T520 158V230" fill="#1c594c"/>
+<g fill="#1c594c"><use href="#grove" transform="translate(396 163) scale(1.12)"/><use href="#grove" transform="translate(452 106) scale(1.85)"/><use href="#pine" transform="translate(503 52) scale(2.75)"/></g>
+<path d="M228 66q6 0 10 5 2-7 11-9m15-11q5 0 8 4 3-6 9-6m-11 28q4 0 7 3 2-4 7-5" fill="none" stroke="#417865" stroke-width="2" stroke-linecap="round"/>
+</svg>
+<div class="row"><h2>自动同步</h2><span class="tag $tone">$state</span></div>
+<h3>$plan</h3><p>$hint</p>
+<div class="row buttons"><button class="primary" data-do="$toggle" $disabled><svg class="i"><use href="#$toggle_icon"/></svg>$toggle_label</button>
+<button class="secondary" id="edit-plan" $disabled><svg class="i"><use href="#edit"/></svg>编辑计划</button></div>
+</section>
+<section class="metrics">
+<div class="metric panel"><div class="row"><svg class="i"><use href="#box"/></svg>归档消息</div><b>$total</b><small>$sources</small></div>
+<div class="metric panel"><div class="row"><svg class="i"><use href="#cloud"/></svg>待投递</div><b>$pending</b><small>$mode · 按目标计次</small></div>
+<div class="metric panel"><div class="row"><svg class="i"><use href="#logs"/></svg>上次执行</div><b>$last</b><small>本机时间</small></div>
+</section>
+</div>
+<section class="panel history">
+<div class="spread"><h2 class="home">最近执行</h2><h2 class="logs">同步明细</h2>
+<button class="text home" data-view="logs">查看全部 <span aria-hidden="true">→</span></button><button class="text logs" data-view="home">返回任务</button></div>
+<div class="empty" $empty><svg class="i"><use href="#logs"/></svg><strong>$empty_title</strong>
+<small>$empty_detail</small><button class="text" data-view="settings">查看同步设置 →</button></div>
+<table $table><thead><tr><th>执行时间</th><th>触发</th><th>新增</th><th>待投递</th><th>耗时</th><th>结果</th></tr></thead><tbody>$rows</tbody></table>
+</section>
+<form class="settings" id="preferences" method="post">
+<input type="hidden" name="csrf" value="$csrf"><input type="hidden" name="revision" value="$revision">
+<section class="panel pad"><h2>同步路线</h2>
+<div class="options">$choices</div>
+<small>切换后，已有归档中尚未送达新目标的消息也会补传。已写入的笔记会保留。</small></section>
+<section class="panel pad"><h2>本地目录</h2>
+<div class="fields">
+<label>Obsidian 库路径<span class="row"><input id="vault" name="vault" value="$vault" placeholder="留空使用独立本机笔记目录"><button class="secondary picker" data-pick="vault" type="button" aria-label="选择笔记库"><svg class="i"><use href="#folder"/></svg></button></span></label>
+<label>导入收件箱<span class="row"><textarea id="inbox" name="import_dirs" rows="2" placeholder="每行一个专用文件夹的绝对路径">$import_dirs</textarea><button class="secondary picker" type="button" data-pick="inbox" aria-label="添加收件箱"><svg class="i"><use href="#folder"/></svg></button></span></label>
+</div></section>
+<details class="panel pad" id="cloud"><summary>飞书连接</summary><div class="fields">
 <label>飞书 CLI 路径<input name="cli" value="$cli" placeholder="本机 lark-cli 可执行文件的绝对路径"></label>
 <label>飞书知识空间 ID<input name="space" value="$space"></label>
-<label>归档父节点 token<input name="parent" value="$parent"></label><label>导入收件箱，每行一个绝对路径<textarea name="import_dirs" rows="2">$import_dirs</textarea></label></div>
-<small>登录凭据由飞书 CLI 管理。挂载盘暂时离线时可以保留原路径。</small></details>
-<div class="health"><h2>当前送达情况 · $mode</h2><ul>$status</ul></div>
-<div class="actions"><button name="action" value="save">保存设置</button><button class="secondary" name="action" value="close">关闭</button></div>
-</form></main></html>
+<label>归档父节点 token<input type="password" name="parent" autocomplete="off" value="$parent"></label>
+<small>登录凭据由飞书 CLI 管理。暂时离线时可以保留原路径。</small></div></details>
+<section class="panel pad"><h2>送达情况 · $mode</h2><ul>$status</ul>
+<small class="path">数据目录　$data_path</small><button type="button" class="text" data-do="folder">打开数据目录 ↗</button></section>
+<div class="sticky actions"><button type="reset" class="secondary">撤销修改</button><button type="submit" class="primary" name="action" value="preferences">保存设置</button></div>
+</form>
+</main></div>
+<dialog id="editor" aria-labelledby="editor-title">
+<form id="plan" method="post">
+<div class="spread"><h2 id="editor-title">编辑计划</h2><button type="button" class="square" data-cancel aria-label="关闭"><svg class="i"><use href="#x"/></svg></button></div>
+<div class="segment"><button type="button" data-kind="interval">按间隔</button><button type="button" data-kind="calendar">指定时间</button></div>
+<input type="hidden" name="kind" value="$kind">
+<div id="interval">
+<label class="row time">每隔 <input name="minutes" type="number" min="1" max="1440" value="$minutes" required> 分钟同步</label>
+<div class="chips"><button type="button" data-min="5">5 分钟</button><button type="button" data-min="15">15 分钟</button><button type="button" data-min="30">30 分钟</button><button type="button" data-min="60">1 小时</button><button type="button" data-min="480">8 小时</button></div>
+<small>可设 1 至 1440 分钟。启动间隔计划时系统会安排首次同步。</small>
+</div>
+<div id="calendar">
+<label class="spread time">本机时间<input type="time" name="at" value="$at" required></label>
+<div class="spread"><strong>重复日期</strong><div class="chips"><button type="button" data-days="7">每天</button><button type="button" data-days="5">周一至周五</button></div></div>
+<div class="days" role="group" aria-label="重复日期，周一到周日">$days</div>
+</div>
+<small id="preview" role="status"></small><small>$plan_note 电脑休眠时可能延迟执行。</small>
+<div class="actions"><button type="button" class="secondary" data-cancel>取消</button><button class="primary" type="submit">$save_label</button></div>
+</form></dialog>
+<script nonce="$csrf">
+(()=>{
+const one=s=>document.querySelector(s), all=s=>Array.from(document.querySelectorAll(s))
+const root=document.documentElement, prefs=one('#preferences'), modal=one('#editor'), plan=one('#plan'), kind=plan.elements.kind
+const days=all('.days input'), native=root.dataset.native==='yes'
+let busy=false, dirty=false
+function view(name){
+  root.dataset.page=name
+  all('nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.view===name?'page':'false'))
+  window.scrollTo(0,0)
+}
+function feedback(message){
+  const p=document.createElement('p')
+  p.className='banner danger'; p.setAttribute('role','alert');p.textContent=message
+  one('#feedback').replaceChildren(p);window.scrollTo(0,0)
+}
+function lock(flag,action){
+  busy=flag;document.body.classList.toggle('busy',flag);document.body.setAttribute('aria-busy',String(flag))
+  one('[data-do=once] span').textContent=flag && action==='once'?'同步中…':'立即同步'
+}
+window.ksDone=()=>lock(false)
+window.ksFail=message=>{ lock(false);feedback(message) }
+function preview(){
+  let interval=kind.value==='interval', n=plan.elements.minutes.value
+  all('[data-kind]').forEach(b=>b.setAttribute('aria-pressed',String(kind.value===b.dataset.kind)))
+  all('[data-min]').forEach(b=>b.setAttribute('aria-pressed',String(n===b.dataset.min)))
+  one('#interval').hidden=!interval;one('#calendar').hidden=interval
+  plan.elements.minutes.disabled=!interval;plan.elements.at.disabled=interval
+  const picked=days.filter(d=>d.checked).map(d=>d.nextElementSibling.textContent)
+  days[0].setCustomValidity(interval || picked.length?'':'请至少选择一天')
+  const when=picked.length===7?'每天':picked.join('')==='一二三四五'?'周一至周五':'每周'+picked.join('、')
+  one('#preview').textContent=interval?'':picked.length?when+' '+plan.elements.at.value+' 同步':'请至少选择一天'
+}
+async function send(action,form){
+  if(busy)return
+  if(dirty && !['preferences','close','learn','archive','folder'].includes(action)){
+    view('settings');feedback('请先保存设置或撤销修改，再继续操作。');return
+  }
+  const payload=new URLSearchParams(form?new FormData(form):undefined)
+  payload.set('action',action);payload.set('view',root.dataset.page)
+  payload.set('csrf',prefs.elements.csrf.value);payload.set('revision',prefs.elements.revision.value)
+  lock(true,action)
+  try{
+    if(native){
+      window.webkit.messageHandlers.manager.postMessage(Object.fromEntries(payload));return
+    }
+    const res=await fetch(location.href,{method:'POST',body:payload})
+    if(res.status===204){lock(false);return}
+    if(![200,400].includes(res.status))throw Error()
+    const html=await res.text()
+    document.open();document.write(html);document.close()
+  }catch(e){window.ksFail('未能连接管理器，请重新打开窗口并刷新状态。')}
+}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b||busy)return
+  const d=b.dataset
+  if(d.view)view(d.view)
+  if(d.do)send(d.do)
+  if(d.pick && native)window.webkit.messageHandlers.picker.postMessage(d.pick)
+  if('cancel' in d)modal.close()
+  if(d.kind){kind.value=d.kind;preview()}
+  if(d.min){plan.elements.minutes.value=d.min;preview()}
+  if(d.days){days.forEach((x,i)=>x.checked=i<Number(d.days));preview()}
+})
+one('#edit-plan').onclick=()=>{plan.reset();kind.value='$kind';preview();modal.showModal()}
+plan.oninput=preview
+plan.onsubmit=e=>{e.preventDefault();modal.close();send('plan',plan)}
+prefs.onsubmit=e=>{e.preventDefault();send('preferences',prefs)}
+prefs.oninput=e=>{dirty=true;if(e.target.name==='route')one('#cloud').open=e.target.value!=='obsidian'}
+prefs.onreset=()=>{dirty=false;one('#feedback').replaceChildren()}
+window.chosenPath=(id,path)=>{
+  const field=document.getElementById(id)
+  field.value=id==='vault'?path:[field.value.trim(),path].filter(Boolean).join('\n')
+  dirty=true
+}
+one('#cloud').open=prefs.elements.route.value!=='obsidian'
+view(root.dataset.page);preview()
+if(one('#feedback .good') && root.dataset.page==='home')one('#edit-plan').focus({preventScroll:true})
+// Refresh once after starting an interval worker. Never interrupt an open editor.
+if(one('#feedback .good') && one('[data-do=stop]') && kind.value==='interval'){
+  setTimeout(()=>{if(!busy && !dirty && !modal.open && root.dataset.page==='home' && !document.hidden)send('refresh')},5000)
+}
+})()
+</script>
+</body></html>

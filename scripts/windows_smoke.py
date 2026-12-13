@@ -60,7 +60,13 @@ def main():
                     time.sleep(1)
                 else:
                     raise RuntimeError("Scheduled task did not report a completed sync")
+                assert worker.task_enabled()
                 worker.stop_task()
+                assert not worker.task_enabled()
+                worker.register_task(runtime,root,{"kind":"calendar","days":[1,5,7],"at":"09:10"})
+                assert worker.task_enabled()
+                worker.stop_task()
+                assert not worker.task_enabled()
             print("Windows native messaging and schedule run/stop passed")
         finally:
             subprocess.run(["schtasks.exe","/delete","/tn",task,"/f"],capture_output=True)
