@@ -12,14 +12,14 @@ def build(platform,out):
     version=(ROOT/"VERSION").read_text(encoding="ascii").strip()
     if not re.fullmatch(r"\d+\.\d+\.\d+",version):
         raise ValueError("Invalid VERSION")
-    shared=["VERSION","README.md","TECHNICAL.md","docs/images/chat-to-notebook.webp","RELEASE.md","AGENTS.md","GEMINI.md","CLAUDE.md","settings.html","Agent-Lab.html",
+    shared=["VERSION","PUBLISHING.md","README.md","TECHNICAL.md","docs/images/chat-to-notebook.webp","RELEASE.md","AGENTS.md","GEMINI.md","CLAUDE.md","settings.html","Agent-Lab.html",
             "creative.py",".agents/skills/gemini-design/SKILL.md","core.py","collaborate.py","dashboard.py","filelock.py","install.py","kbsync.py","native.py",
             "peers.py","peer_ui.py","check_devices.py","routes.py","schedule.py","settings_ui.py","sinks.py","sources.py","browser/capture.js","browser/worker.js",
             "browser/manifest.json","drive/GeminiDrive.gs","vendor/agent_cast/LICENSE","vendor/agent_cast/UPSTREAM.md",
             "vendor/agent_cast/agents.json","vendor/agent_cast/cast.py"]
     shared += [f"vendor/agent_cast/scenes/{s}.md" for s in ["plan","check","work","review","ask"]]
     extra={"macOS":["Creative.command","Install.command","Stop.command","Settings.command","Connect-Feishu.command"],
-           "Windows":["KnowledgeSync.cmd","Start-Windows.cmd","Check-Windows.cmd","windows_worker.py"]}[platform]
+           "Windows":["KnowledgeSync.cmd","Start-Windows.cmd","Check-Windows.cmd","windows_worker.py","windows_manager.py"]}[platform]
     out.mkdir(parents=True,exist_ok=True)
     dest=out/f"KnowledgeSync-{version}-{platform}.zip"
     with zipfile.ZipFile(dest,"w",zipfile.ZIP_DEFLATED) as archive:

@@ -6,7 +6,7 @@
 
 ## 下载与运行
 
-[GitHub Releases](https://github.com/Ginger118/KnowledgeSync/releases/latest) 提供 Apple 芯片 Mac 的 DMG、macOS 源码 ZIP、Windows x64 独立 ZIP 及 SHA-256 校验清单。仅 macOS 源码 ZIP 需要本机 Python 3.9+。归档和同步没有 pip 依赖。通过 CLI 自动派发多 Agent 任务还需要 Git 和已登录的 Agent CLI。视觉任务也支持桌面交接。
+[GitHub Releases](https://github.com/Ginger118/KnowledgeSync/releases/latest) 提供 Apple 芯片 Mac 的 DMG、macOS 源码 ZIP、Windows x64 安装程序、独立 ZIP 及 SHA-256 校验清单。仅 macOS 源码 ZIP 需要本机 Python 3.9+。归档和同步没有 pip 依赖。通过 CLI 自动派发多 Agent 任务还需要 Git 和已登录的 Agent CLI。视觉任务也支持桌面交接。
 
 | 平台 | 选择路线 | 单次同步 | 开启定时同步 | 停止定时同步 |
 | --- | --- | --- | --- | --- |
@@ -131,6 +131,8 @@ DMG 版支持 macOS 13 及以上的 Apple 芯片设备。拖入「应用程序�
 - **维护**　独立备份笔记库、交换目录和本机数据。复制数据库前退出管理器并暂停计划及扩展采集，确保没有写入，保留数据库及其 WAL 文件。磁盘损坏、网盘权限丢失和设备丢失仍需从独立备份恢复。关闭多设备功能请清空交换目录设置并保存。切换到「只同步到飞书」前也请先清空。
 
 ## Windows 安装与浏览器接入
+
+推荐双击 `KnowledgeSync-Setup.exe`，选择当前用户可写的独立目录。桌面和开始菜单快捷方式使用内置 pythonw 打开本机管理器，开始菜单「工具菜单」可使用下述编号操作。详细步骤见[安装与发布手册](PUBLISHING.md)。下面介绍 ZIP 备用版。
 
 发布包包含隔离的 CPython 3.12 x64 和许可文件。先完整解压，建议选择较短的本机路径。双击 `Check-Windows.cmd` 在临时目录模拟两台设备，测试冲突合并与中断恢复，检查完毕自动清理。双击 `Start-Windows.cmd` 打开管理器，关闭管理器后对应进程退出。安装定时任务时后台运行环境会复制到当前用户安装目录，无需依赖解压路径或系统 Python。
 
