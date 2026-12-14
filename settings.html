@@ -99,6 +99,16 @@ html:not([data-page=settings]) .settings,html:not([data-page=logs]) .logs,html:n
   .options,li{grid-template-columns:1fr}.row{gap:7px}.primary,.secondary{padding:9px 12px}nav button{font-size:13px;padding-inline:3px}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+html:not([data-page=devices]) .devices,[data-page=devices] .history,[data-page=devices] .home{display:none!important}
+.devices{display:grid;gap:16px;overflow-wrap:anywhere}
+.devices p,.variant textarea,#merge textarea{margin:10px 0}
+.diff{font-size:12px}.diff pre{white-space:pre-wrap;max-height:300px;overflow:auto}
+.diff .addition{background:#d8f3dd;color:#14552c}.diff .removal{background:#ffe0da;color:#922818}.diff .context{color:var(--muted)}
+.variant{min-width:0;background:var(--paper);padding:14px;border-radius:12px}
+.variant label,#merge .path{display:block;font-weight:550}
+#merge textarea{display:block;font:13px/1.65 ui-monospace,Consolas,monospace;resize:vertical}
+#select-conflict button{flex:none}
+@media(max-width:590px){nav .i{display:none}.devices .actions{flex-wrap:wrap}}
 </style>
 </head>
 <body>
@@ -125,6 +135,7 @@ html:not([data-page=settings]) .settings,html:not([data-page=logs]) .logs,html:n
 <nav aria-label="同步管理">
 <button data-view="home"><svg class="i"><use href="#time"/></svg>定时任务</button>
 <button data-view="logs"><svg class="i"><use href="#logs"/></svg>执行记录</button>
+<button data-view="devices"><svg class="i"><use href="#sync"/></svg>多设备</button>
 <button data-view="settings"><svg class="i"><use href="#settings"/></svg>同步设置</button>
 </nav>
 <div class="tools">
@@ -135,13 +146,14 @@ html:not([data-page=settings]) .settings,html:not([data-page=logs]) .logs,html:n
 </aside>
 <div class="content"><main>
 <header>
-<div><h1 class="home">定时任务</h1><h1 class="logs">执行记录</h1><h1 class="settings">同步设置</h1>
+<div><h1 class="home">定时任务</h1><h1 class="logs">执行记录</h1><h1 class="devices">多设备同步</h1><h1 class="settings">同步设置</h1>
 <small class="home">$date</small><small class="logs">最近 100 次同步 · 本机时间</small></div>
 <div class="row"><button class="square secondary" data-do="refresh" aria-label="刷新状态" title="刷新状态"><svg class="i"><use href="#refresh"/></svg></button>
 <button class="primary" data-do="once"><svg class="i"><use href="#sync"/></svg><span>立即同步</span></button></div>
 </header>
 <div id="feedback">$message</div>
-<div class="home">$issues
+<div class="devices">$device_panel</div>
+<div class="home">$device_alert$issues
 <section class="hero">
 <svg class="landscape" viewBox="0 0 520 230" aria-hidden="true">
 <defs>
@@ -195,6 +207,11 @@ html:not([data-page=settings]) .settings,html:not([data-page=logs]) .logs,html:n
 <label>Obsidian 库路径<span class="row"><input id="vault" name="vault" value="$vault" placeholder="留空使用独立本机笔记目录"><button class="secondary picker" data-pick="vault" type="button" aria-label="选择笔记库"><svg class="i"><use href="#folder"/></svg></button></span></label>
 <label>导入收件箱<span class="row"><textarea id="inbox" name="import_dirs" rows="2" placeholder="每行一个专用文件夹的绝对路径">$import_dirs</textarea><button class="secondary picker" type="button" data-pick="inbox" aria-label="添加收件箱"><svg class="i"><use href="#folder"/></svg></button></span></label>
 </div></section>
+<section class="panel pad"><h2>多设备同步 · 可选</h2>
+<small>只交换本地库「归档笔记 / AI 对话」下的 Markdown 和 TXT 文件。所有版本以明文保存在网盘，请使用专用私有目录。清空路径可停止交换。</small>
+<div class="fields"><label>这台设备的名称<input name="device" maxlength="40" value="$device" placeholder="例如 ThinkBook 或 MacBook"></label>
+<label>私有交换目录<span class="row"><input name="exchange" id="exchange" value="$exchange" placeholder="两端选择同一网盘文件夹的本地绝对路径"><button class="secondary picker" data-pick="exchange" type="button" aria-label="选择交换目录"><svg class="i"><use href="#folder"/></svg></button></span></label>
+<small>先在网盘创建文件夹，并设为始终保留在本机。请勿选择笔记库、程序数据目录或收件箱。</small></div></section>
 <details class="panel pad" id="cloud"><summary>飞书连接</summary><div class="fields">
 <label>飞书 CLI 路径<input name="cli" value="$cli" placeholder="本机 lark-cli 可执行文件的绝对路径"></label>
 <label>飞书知识空间 ID<input name="space" value="$space"></label>
@@ -228,7 +245,7 @@ html:not([data-page=settings]) .settings,html:not([data-page=logs]) .logs,html:n
 const one=s=>document.querySelector(s), all=s=>Array.from(document.querySelectorAll(s))
 const root=document.documentElement, prefs=one('#preferences'), modal=one('#editor'), plan=one('#plan'), kind=plan.elements.kind
 const days=all('.days input'), native=root.dataset.native==='yes'
-let busy=false, dirty=false
+let busy=false, dirty=false, writing=false
 function view(name){
   root.dataset.page=name
   all('nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.view===name?'page':'false'))
@@ -258,6 +275,9 @@ function preview(){
 }
 async function send(action,form){
   if(busy)return
+  if(writing && !['draft','resolve'].includes(action)){
+    view('devices');feedback('请先暂存合并稿，以免丢失编辑。');return
+  }
   if(dirty && !['preferences','close','learn','archive','folder'].includes(action)){
     view('settings');feedback('请先保存设置或撤销修改，再继续操作。');return
   }
@@ -273,12 +293,22 @@ async function send(action,form){
     if(res.status===204){lock(false);return}
     if(![200,400].includes(res.status))throw Error()
     const html=await res.text()
+    if(res.status===400 && form===merge && merge){
+      const doc=new DOMParser().parseFromString(html,'text/html')
+      window.ksFail(doc.querySelector('#feedback')?.textContent || '操作未完成，请核对当前版本。')
+      writing=false
+      return
+    }
     document.open();document.write(html);document.close()
   }catch(e){window.ksFail('未能连接管理器，请重新打开窗口并刷新状态。')}
 }
 document.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b||busy)return
   const d=b.dataset
+  if(d.view==='devices' && !one('div.devices .panel')){
+    if(!dirty){view('devices');send('refresh')}else{view('settings');feedback('请先保存同步设置。')}
+    return
+  }
   if(d.view)view(d.view)
   if(d.do)send(d.do)
   if(d.pick && native)window.webkit.messageHandlers.picker.postMessage(d.pick)
@@ -287,6 +317,21 @@ document.addEventListener('click',e=>{
   if(d.min){plan.elements.minutes.value=d.min;preview()}
   if(d.days){days.forEach((x,i)=>x.checked=i<Number(d.days));preview()}
 })
+const merge=one('#merge')
+if(merge){
+  const f=merge.elements
+  function check(){one('#publish').disabled=!f.confirmed.checked || !f.choice.value}
+  function edits(){writing=true;f.choice.value='edited';f.confirmed.checked=false;check()}
+  f.merged.oninput=edits
+  all('[data-copy]').forEach(b=>b.onclick=()=>{
+    if(writing){feedback('请先暂存合并稿，或直接复制所需段落。');return}
+    f.merged.value=b.parentElement.querySelector('textarea').value;edits();f.merged.focus()
+  })
+  merge.onchange=e=>{if(e.target.name==='choice')f.confirmed.checked=false;check()}
+  one('#save-draft').onclick=()=>send('draft',merge)
+  merge.onsubmit=e=>{e.preventDefault();if(!one('#publish').disabled)send('resolve',merge)}
+  one('#select-conflict').onsubmit=e=>{e.preventDefault();send('refresh',e.target)}
+}
 one('#edit-plan').onclick=()=>{plan.reset();kind.value='$kind';preview();modal.showModal()}
 plan.oninput=preview
 plan.onsubmit=e=>{e.preventDefault();modal.close();send('plan',plan)}
@@ -295,7 +340,7 @@ prefs.oninput=e=>{dirty=true;if(e.target.name==='route')one('#cloud').open=e.tar
 prefs.onreset=()=>{dirty=false;one('#feedback').replaceChildren()}
 window.chosenPath=(id,path)=>{
   const field=document.getElementById(id)
-  field.value=id==='vault'?path:[field.value.trim(),path].filter(Boolean).join('\n')
+  field.value=id!=='inbox'?path:[field.value.trim(),path].filter(Boolean).join('\n')
   dirty=true
 }
 one('#cloud').open=prefs.elements.route.value!=='obsidian'

@@ -5,6 +5,8 @@ import sqlite3
 import subprocess
 from schedule import DAYS, describe, next_run, parse_schedule, schedule_of
 import html
+import peers
+import peer_ui
 from http.server import BaseHTTPRequestHandler, HTTPServer
 import json
 from pathlib import Path
@@ -13,7 +15,7 @@ import time
 from urllib.parse import parse_qs
 import webbrowser
 
-from core import HERE, atomic, config, config_lock, connect
+from core import HERE, atomic, config, config_lock, connect, file_lock
 from routes import ROUTES, route_of
 
 
@@ -35,7 +37,7 @@ def update(root, form):
     folders=[p.strip() for p in form.get("import_dirs","").splitlines() if p.strip()]
     if any(not Path(p).expanduser().is_absolute() for p in folders):
         raise ValueError("收件箱需要填写绝对路径，每行一个")
-    with config_lock(root):
+    with file_lock(root/"sync.lock",wait=False),config_lock(root):
         _,cfg=config(root)
         if revision(cfg)!=form.get("revision"):
             raise ValueError("配置已在其他窗口更新，请刷新后重新选择")
@@ -44,6 +46,15 @@ def update(root, form):
         cfg["vault_explicit"]=True
         cfg.update(route=form["route"],paused=cfg.get("paused",False) if form.get("action")=="preferences" else form.get("paused")=="on",vault=vault or None,
                    feishu=({**(cfg.get("feishu") or {}),**fields} if all(fields.values()) else None))
+        if "exchange" in form:
+            cfg["exchange"]=form["exchange"].strip()
+            cfg["device"]=form.get("device","").strip()
+        if cfg.get("exchange"):
+            if not cfg.get("device") or len(cfg["device"])>40:
+                raise ValueError("请填写设备名称，最多 40 个字符")
+            if cfg["route"]=="feishu":
+                raise ValueError("多设备同步需要本地笔记，请选择包含 Obsidian 的路线或清空交换目录")
+            peers.paths(root,cfg)
         atomic(root/"config.json",json.dumps(cfg,ensure_ascii=False,indent=2))
 
 
@@ -54,7 +65,7 @@ def clock_text(stamp, today):
     return prefix+" "+stamp.strftime("%H:%M")
 
 
-def render(root, cfg, token, error="", notice="", view="home", native=False):
+def render(root, cfg, token, error="", notice="", view="home", native=False, selected=None):
     from kbsync import status
     from install import registered
     from string import Template
@@ -62,6 +73,8 @@ def render(root, cfg, token, error="", notice="", view="home", native=False):
     db=connect(root)
     try:
         health=status(root,cfg,db)
+        devices=health["devices"]
+        panel=peer_ui.panel(root,cfg,db,devices,selected) if view=="devices" else ""
         runs=db.execute("SELECT * FROM sync_runs ORDER BY id DESC LIMIT 100").fetchall()
     finally:
         db.close()
@@ -104,6 +117,9 @@ def render(root, cfg, token, error="", notice="", view="home", native=False):
         issues.extend(f"{sinks.get(key,key)} · {s['error']}" for key,s in health["sinks"].items() if s.get("error"))
     if route_of(cfg)!="obsidian" and not cloud:
         issues.append("飞书尚未连接")
+    alert=""
+    if devices and (devices["conflicts"] or devices["error"] or devices["pending"]):
+        alert=f'<button class="banner caution" data-view="devices">多设备同步需检查 · {devices["conflicts"]} 个冲突　查看 →</button>'
     rows=[]
     for r in runs:
         stamp=datetime.fromtimestamp(r["started"])
@@ -116,9 +132,9 @@ def render(root, cfg, token, error="", notice="", view="home", native=False):
                  for i,d in enumerate(DAYS,1))
     interval=plan["kind"]=="interval"
     msg=error or notice
-    parts=dict(choices="".join(routes),status="".join(states),vault=esc(cfg.get("vault")),cli=esc(cloud.get("cli")),space=esc(cloud.get("space")),
+    parts=dict(device_panel=panel,device_alert=alert,exchange=esc(cfg.get("exchange")),device=esc(cfg.get("device")),choices="".join(routes),status="".join(states),vault=esc(cfg.get("vault")),cli=esc(cloud.get("cli")),space=esc(cloud.get("space")),
                import_dirs=esc("\n".join(cfg.get("import_dirs",[]))),parent=esc(cloud.get("parent")),csrf=esc(token),revision=revision(cfg),
-               mode=esc(ROUTES[route_of(cfg)][0]), view=view if view in ("home","logs","settings") else "home",
+               mode=esc(ROUTES[route_of(cfg)][0]), view=view if view in ("home","logs","settings","devices") else "home",
                version=esc((HERE/"VERSION").read_text().strip()), native="yes" if native else "no",
                total=f'{sum(health["messages"].values()):,}', pending=f"{pending:,}", last=clock_text(last_run,today) if last_run else "暂无记录",
                plan=esc(describe(plan)), hint=esc(hint), rows="".join(rows), empty="hidden" if rows else "", table="" if rows else "hidden",
@@ -159,6 +175,8 @@ def perform(root, form):
     _,cfg=config(root)
     if revision(cfg)!=form.get("revision"):
         raise ValueError("配置已在其他窗口更新，请刷新后重试")
+    if action in ("resolve","draft"):
+        return peer_ui.handle(root,cfg,form)
     if action=="once":
         db=connect(root)
         try:
@@ -200,14 +218,14 @@ def native_page():
     import os, sys
     from install import prepare
     os.umask(0o077)
-    form=json.loads(sys.stdin.buffer.read(65537))
+    form=json.loads(sys.stdin.buffer.read(8*1024*1024+1))
     if not isinstance(form,dict) or not all(isinstance(v,str) for v in form.values()):
         raise ValueError("无效请求")
     root=prepare()
     message,error=action_result(root,form)
     if not error and form.get("action") in ("folder","archive"):
         return
-    print(render(root,config(root)[1],secrets.token_urlsafe(32),error,message,form.get("view"),native=True))
+    print(render(root,config(root)[1],secrets.token_urlsafe(32),error,message,form.get("view"),native=True,selected=form.get("name")))
 
 
 def serve(root, *, open_browser=True, idle_seconds=600):
@@ -238,7 +256,7 @@ def serve(root, *, open_browser=True, idle_seconds=600):
                 return self.respond(403,"Forbidden")
             try:
                 n=int(self.headers.get("Content-Length","0"))
-                if not 0<n<=16384:
+                if not 0<n<=8*1024*1024:
                     return self.respond(413,"Invalid form length")
                 form={k:v[-1] for k,v in parse_qs(self.rfile.read(n).decode(),keep_blank_values=True,max_num_fields=28).items()}
                 if not secrets.compare_digest(form.get("csrf","").encode(),token.encode()):
@@ -254,7 +272,7 @@ def serve(root, *, open_browser=True, idle_seconds=600):
                     self.end_headers()
                     return
                 self.server.touched=time.monotonic()
-                self.respond(400 if error else 200,render(root,config(root)[1],token,error,notice,form.get("view")))
+                self.respond(400 if error else 200,render(root,config(root)[1],token,error,notice,form.get("view"),selected=form.get("name")))
             except (ValueError,OSError) as exc:
                 self.respond(400,render(root,config(root)[1],token,str(exc)))
     class LocalServer(HTTPServer):

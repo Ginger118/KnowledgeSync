@@ -68,7 +68,7 @@ final class Manager: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WK
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
         guard !busy, message.frameInfo.isMainFrame, message.webView == web else { return }
-        if message.name == "picker", let field = message.body as? String, ["vault","inbox"].contains(field) {
+        if message.name == "picker", let field = message.body as? String, ["vault","inbox","exchange"].contains(field) {
             let panel = NSOpenPanel()
             panel.canChooseDirectories = true
             panel.canChooseFiles = false
@@ -91,7 +91,7 @@ final class Manager: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WK
     }
 
     private func request(_ form: [String:String]) {
-        guard let input = try? JSONSerialization.data(withJSONObject: form), input.count <= 65536 else {
+        guard let input = try? JSONSerialization.data(withJSONObject: form), input.count <= 8 * 1024 * 1024 else {
             web.evaluateJavaScript("window.ksFail('提交的内容过长')"); return
         }
         busy = true

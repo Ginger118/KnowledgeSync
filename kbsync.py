@@ -12,6 +12,7 @@ import time
 from pathlib import Path
 
 import collaborate
+import peers
 from core import SOURCES, atomic, config, config_lock, connect, digest, input_packet, lock, now
 from dashboard import dashboard
 from routes import ROUTES, route_of, sinks_for
@@ -93,7 +94,8 @@ def status(root,cfg,db):
               "source_errors":db.execute("SELECT count(*) FROM input_errors").fetchone()[0]}
     if mode!="feishu":
         result["notes_directory"]=str(Path(cfg["vault"]).expanduser().resolve() if cfg.get("vault") else root/"Obsidian")
-    result.update(dict(db.execute("SELECT k,v FROM health")))
+    result.update(dict(db.execute("SELECT k,v FROM health WHERE k NOT GLOB 'peer_error_*'")))
+    result["devices"]=peers.status(root,cfg,db)
     result["offline_import_dirs"]=[str(p) for p in cfg.get("import_dirs",[]) if not Path(p).expanduser().is_dir()]
     result["latest_message_at"]=dict(db.execute("SELECT source,MAX(at) FROM entries GROUP BY source"))
 
@@ -145,6 +147,8 @@ def run(root, cfg, db, force=False, native=False, *, manual=False, expected=None
             active = lambda: (root/"config.json").stat().st_mtime_ns == stamp
             scan(root,cfg,db)
             dispatch(db,sinks_for(root,cfg),force,active)
+            if active():
+                peers.run(root,cfg,db)
             with db:
                 db.execute("INSERT OR REPLACE INTO health VALUES('last_run',?)",(now(),))
                 if native:
@@ -155,6 +159,11 @@ def run(root, cfg, db, force=False, native=False, *, manual=False, expected=None
             targets = result["sinks"].values()
             waiting = sum(s.get("pending",0) for s in targets)
             issues = []
+            if result["devices"]:
+                if result["devices"]["error"]:
+                    issues.append("多设备同步异常")
+                if result["devices"]["conflicts"]:
+                    issues.append("文件冲突待处理")
             if not active():
                 issues.append("设置已更改")
             if result["source_errors"]:
@@ -216,6 +225,8 @@ def main():
         if args.mode:
             with config_lock(root):
                 _,cfg=config(root)
+                if args.mode=="feishu" and cfg.get("exchange"):
+                    parser.error("请先在同步设置中清空多设备交换目录，再改为仅飞书")
                 cfg["route"]=args.mode
                 atomic(root/"config.json",json.dumps(cfg,ensure_ascii=False,indent=2))
         print(route_of(cfg))

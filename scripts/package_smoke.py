@@ -3,9 +3,37 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import re
+from urllib.parse import urlencode
+from urllib.request import build_opener, ProxyHandler
 import sys
 import tempfile
 import zipfile
+
+
+def check_launcher(app,env):
+    # Exercise the same CMD launcher, with just automatic browser opening off.
+    with subprocess.Popen(["cmd.exe","/d","/c","Start-Windows.cmd","--no-browser"],
+                          cwd=app,env=env,stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,
+                          encoding="utf-8") as proc:
+        try:
+            url=proc.stdout.readline().strip()
+            assert url.startswith("http://127.0.0.1:"),url
+            opener=build_opener(ProxyHandler({}))
+            with opener.open(url,timeout=10) as response:
+                page=response.read().decode()
+            assert "多设备同步" in page
+            csrf=re.search('name="csrf" value="([^"]+)"',page)[1]
+            for action in ("refresh","close"):
+                data=urlencode(dict(csrf=csrf,action=action,view="devices")).encode()
+                with opener.open(url,data,timeout=15) as response:
+                    text=response.read().decode()
+                assert ("两台电脑" if action=="refresh" else "已关闭") in text
+            assert proc.wait(timeout=20)==0
+            print("Windows CMD, loopback manager and clean shutdown passed")
+        finally:
+            if proc.poll() is None:
+                subprocess.run(["taskkill.exe","/t","/f","/pid",str(proc.pid)],capture_output=True)
 
 
 def smoke(package):
@@ -19,8 +47,24 @@ def smoke(package):
         home.mkdir()
         env=dict(os.environ,HOME=str(home),USERPROFILE=str(home),APPDATA=str(home/"Roaming"),
                  LOCALAPPDATA=str(home/"Local"),PYTHONUTF8="1")
+        python = sys.executable
+        if os.name=="nt" and "Windows" in Path(package).name:
+            python = str(app/"runtime/python.exe")
+            assert (app/"Start-Windows.cmd").is_file()
+            # Run the shipped interpreter with no system Python available.
+            env["PATH"] = str(Path(os.environ["SystemRoot"])/"System32")
+            check_launcher(app,env)
+            subprocess.run(["cmd.exe","/d","/c","Check-Windows.cmd","--ci"],
+                           cwd=app,env=env,timeout=30,check=True)
+            subprocess.run([python,"-X","utf8",str(app/"install.py"),"status"],
+                           cwd=app,env=env,timeout=30,check=True,stdout=subprocess.PIPE)
+            if os.environ.get("GITHUB_ACTIONS")=="true":
+                subprocess.run([python,"-X","utf8",str(Path(__file__).with_name("windows_smoke.py").resolve()),
+                                str(app)],cwd=app,env=env,timeout=150,check=True)
+        else:
+            subprocess.run([python,"-X","utf8",str(app/"check_devices.py")],cwd=app,env=env,timeout=30,check=True)
         def cli(*args):
-            return subprocess.check_output([sys.executable,"-X","utf8",str(app/"kbsync.py"),
+            return subprocess.check_output([python,"-X","utf8",str(app/"kbsync.py"),
                                             "--root",str(data),*args],cwd=app,env=env,encoding="utf-8")
         for name in ("README.md", "TECHNICAL.md"):
             assert (app/name).is_file()
