@@ -97,6 +97,12 @@ def deploy(root):
                     atomic(dest,data)
     atomic(SUPPORT/"data-path.txt",str(root)+"\n")
     write_native(runtime,root)
+    if WINDOWS and runtime.resolve()!=HERE:
+        owner=SUPPORT/"setup-owner.txt"
+        if (HERE/"unins000.exe").is_file():
+            atomic(owner,str(HERE))
+        else:
+            owner.unlink(missing_ok=True)
     return runtime
 
 

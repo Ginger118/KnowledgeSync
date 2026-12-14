@@ -48,12 +48,29 @@ jobs:
       - name: Test release package
         shell: bash
         run: python scripts/package_smoke.py dist/*.zip
+      - name: Build and test the offline Windows installer
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $iscc)) {
+            choco install innosetup --yes --no-progress
+            if ($LASTEXITCODE -ne 0) { throw 'Inno Setup installation failed' }
+          }
+          $version = (Get-Content VERSION -Raw).Trim()
+          if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid version' }
+          Expand-Archive -LiteralPath "dist/KnowledgeSync-$version-Windows.zip" -DestinationPath dist/stage
+          & $iscc "/DAppVersion=$version" packaging/windows/KnowledgeSync.iss
+          if ($LASTEXITCODE -ne 0) { throw 'Installer build failed' }
+          python scripts/setup_smoke.py
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.package }}
           path: |
             dist/*.zip
             dist/*.dmg
+            dist/*.exe
           retention-days: 5
   publish:
     needs: test
@@ -88,7 +105,7 @@ jobs:
             exit 1
           fi
           cd dist
-          files=("KnowledgeSync-$version-macOS-arm64.dmg" "KnowledgeSync-$version-macOS.zip" "KnowledgeSync-$version-Windows.zip")
+          files=("KnowledgeSync-$version-macOS-arm64.dmg" "KnowledgeSync-$version-macOS.zip" "KnowledgeSync-$version-Windows.zip" "KnowledgeSync-Setup.exe")
           sha256sum "${files[@]}" > SHA256SUMS.txt
           if gh release view "$tag" --json isDraft --jq '.isDraft' > ../draft-status; then
             if [[ "$(cat ../draft-status)" == false ]]; then exit 0; fi
@@ -98,4 +115,8 @@ jobs:
             gh release create "$tag" --draft --target "$GITHUB_SHA" --title "KnowledgeSync $version" --notes-file ../RELEASE.md
           fi
           gh release upload "$tag" "${files[@]}" SHA256SUMS.txt --clobber
+          mkdir verified
+          gh release download "$tag" --dir verified
+          (cd verified && sha256sum -c SHA256SUMS.txt && cmp SHA256SUMS.txt ../SHA256SUMS.txt)
           gh release edit "$tag" --draft=false
+          gh release view "$tag" --json url,assets --jq '.url, (.assets[] | [.name,.size,.digest] | @tsv)'

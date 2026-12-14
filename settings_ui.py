@@ -285,6 +285,8 @@ def serve(root, *, open_browser=True, idle_seconds=600):
         listener=LocalServer(("127.0.0.1",0),Handler)
     except PermissionError:
         import sys
+        if sys.stdin is None:
+            raise
         if sys.stdin.isatty():
             print("系统限制本机网页服务。请选择同步路线：")
             choices=list(ROUTES)
@@ -307,8 +309,8 @@ def serve(root, *, open_browser=True, idle_seconds=600):
         server.touched=time.monotonic()
         server.finished=False
         print(url,flush=True)
-        if open_browser:
-            webbrowser.open(url)
+        if open_browser and webbrowser.open(url) is False:
+            raise RuntimeError("无法打开默认浏览器，请检查浏览器设置。")
         while not server.finished and time.monotonic()-server.touched<idle_seconds:
             server.handle_request()
 
