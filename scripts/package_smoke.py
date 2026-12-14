@@ -19,8 +19,19 @@ def smoke(package):
         home.mkdir()
         env=dict(os.environ,HOME=str(home),USERPROFILE=str(home),APPDATA=str(home/"Roaming"),
                  LOCALAPPDATA=str(home/"Local"),PYTHONUTF8="1")
+        python = sys.executable
+        if os.name=="nt" and "Windows" in Path(package).name:
+            python = str(app/"runtime/python.exe")
+            assert (app/"Start-Windows.cmd").is_file()
+            # Run the shipped interpreter with no system Python available.
+            env["PATH"] = str(Path(env["SystemRoot"])/"System32")
+            subprocess.run([python,"-X","utf8",str(app/"install.py"),"status"],
+                           cwd=app,env=env,timeout=30,check=True,stdout=subprocess.PIPE)
+            if os.environ.get("GITHUB_ACTIONS")=="true":
+                subprocess.run([python,"-X","utf8",str(Path(__file__).with_name("windows_smoke.py").resolve()),
+                                str(app)],cwd=app,env=env,timeout=150,check=True)
         def cli(*args):
-            return subprocess.check_output([sys.executable,"-X","utf8",str(app/"kbsync.py"),
+            return subprocess.check_output([python,"-X","utf8",str(app/"kbsync.py"),
                                             "--root",str(data),*args],cwd=app,env=env,encoding="utf-8")
         for name in ("README.md", "TECHNICAL.md"):
             assert (app/name).is_file()

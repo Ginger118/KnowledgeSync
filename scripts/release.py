@@ -1,4 +1,4 @@
-"""Build deterministic, source-only Mac/Windows distributions with their launchers."""
+"""Build  Mac/Windows distributions with their launchers."""
 import argparse
 import hashlib
 from pathlib import Path
@@ -19,10 +19,13 @@ def build(platform,out):
             "vendor/agent_cast/agents.json","vendor/agent_cast/cast.py"]
     shared += [f"vendor/agent_cast/scenes/{s}.md" for s in ["plan","check","work","review","ask"]]
     extra={"macOS":["Creative.command","Install.command","Stop.command","Settings.command","Connect-Feishu.command"],
-           "Windows":["KnowledgeSync.cmd","windows_worker.py"]}[platform]
+           "Windows":["KnowledgeSync.cmd","Start-Windows.cmd","windows_worker.py"]}[platform]
     out.mkdir(parents=True,exist_ok=True)
     dest=out/f"KnowledgeSync-{version}-{platform}.zip"
     with zipfile.ZipFile(dest,"w",zipfile.ZIP_DEFLATED) as archive:
+        if platform == "Windows":
+            from win_runtime import bundle
+            bundle(archive)
         for rel in sorted(shared+extra):
             data=(ROOT/rel).read_bytes()
             # Uniform text bytes on Git checkouts with or without core.autocrlf.

@@ -53,11 +53,16 @@ def identity():
     return sid,"KnowledgeSync-"+sid
 
 
+def interpreter_for(runtime):
+    bundled = runtime/"runtime"/"python.exe"
+    return bundled if bundled.is_file() else Path(sys.executable)
+
+
 def register_task(runtime, root, plan=DEFAULT):
     sid,name=identity()
-    interpreter=Path(sys.executable).with_name("pythonw.exe")
+    interpreter=interpreter_for(runtime).with_name("pythonw.exe")
     if not interpreter.is_file():
-        interpreter=Path(sys.executable)
+        interpreter=interpreter_for(runtime)
     with tempfile.TemporaryDirectory() as tmp:
         xml=Path(tmp)/"worker.xml"
         xml.write_bytes(task_xml(sid,interpreter,runtime,root,plan))
@@ -93,7 +98,7 @@ def register_browser(support, manifest):
     import winreg
     # Chrome's native messaging sample uses a batch host. The frame is binary on stdin/stdout.
     host=support/"receive.cmd"
-    python=str(sys.executable).replace("%","%%")
+    python=str(interpreter_for(support/"app")).replace("%","%%")
     atomic(host, ('@echo off\r\nsetlocal DisableDelayedExpansion\r\nchcp 65001 >nul\r\n'
                   f'@"{python}" -X utf8 -u "%~dp0app\\native.py"\r\n@exit /b %errorlevel%\r\n'))
     path=support/(HOST+".json")

@@ -88,6 +88,13 @@ def deploy(root):
         target=runtime/path.relative_to(HERE)
         if target.resolve()!=path.resolve():
             atomic(target,path.read_bytes())
+    if WINDOWS and (HERE/"runtime/python.exe").is_file():
+        for source in (HERE/"runtime").iterdir():
+            if source.is_file():
+                dest = runtime/"runtime"/source.name
+                data = source.read_bytes()
+                if not dest.exists() or dest.read_bytes() != data:
+                    atomic(dest,data)
     atomic(SUPPORT/"data-path.txt",str(root)+"\n")
     write_native(runtime,root)
     return runtime

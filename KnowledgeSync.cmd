@@ -24,12 +24,17 @@ goto launch
 :creative
 set "action=creative"
 :launch
+if exist "%~dp0runtime\python.exe" (
+  "%~dp0runtime\python.exe" -X utf8 "%~dp0install.py" %action%
+  goto done
+)
 where py.exe >nul 2>nul
 if errorlevel 1 (
   python -X utf8 "%~dp0install.py" %action%
 ) else (
   py -3 -X utf8 "%~dp0install.py" %action%
 )
+:done
 set "result=%errorlevel%"
 pause
 exit /b %result%
