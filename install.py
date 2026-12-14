@@ -228,11 +228,15 @@ if __name__=="__main__":
     import argparse
     parser=argparse.ArgumentParser()
     parser.add_argument("action",nargs="?",default="install",choices=["install","stop","settings","once","status","reconnect","creative","design-skill"])
-    action=parser.parse_args().action
+    parser.add_argument("--no-browser",action="store_true")
+    args=parser.parse_args()
+    action=args.action
     if action in {"settings","once","status"}:
         root=prepare()
         sub={"settings":"settings","once":"sync","status":"status"}[action]
-        subprocess.run([sys.executable,"-X","utf8",str(HERE/"kbsync.py"),"--root",str(root),sub,*(["--manual"] if action=="once" else [])],check=True)
+        subprocess.run([sys.executable,"-X","utf8",str(HERE/"kbsync.py"),"--root",str(root),sub,
+                        *(["--manual"] if action=="once" else []),
+                        *(["--no-browser"] if action=="settings" and args.no_browser else [])],check=True)
     elif action in {"creative","design-skill"}:
         try:
             if action == "design-skill":

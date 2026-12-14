@@ -115,6 +115,18 @@ class DeviceTests(unittest.TestCase):
         self.assertEqual(len(list(self.store.glob("*.json"))),4)
         self.assertTrue(list((self.b/"backups/devices").rglob("*.txt")))
 
+    def test_review_before_publish_and_escape_diff(self):
+        self.diverge()
+        page=render(self.b,config(self.b)[1],"token",view="devices")
+        self.assertIn("查看行差异",page)
+        self.assertIn("+Mac 修订",page)
+        self.assertIn("-Windows 修订",page)
+        _,err=action_result(self.b,dict(action="resolve",revision=revision(config(self.b)[1]),
+                            name=self.x.name,choice="local",merged="",token=self.conflict(self.b)["token"]))
+        self.assertTrue(err)
+        self.assertEqual(len(list(self.store.glob("*.json"))),2)
+        self.assertEqual(self.sync(self.b)["conflicts"],1)
+
     def test_choose_remote(self):
         self.diverge()
         remote=next(iter(self.conflict(self.b)["remote"]))

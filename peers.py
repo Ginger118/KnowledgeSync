@@ -294,6 +294,8 @@ def run(root,cfg,db):
     scope = paths(root,cfg)[2]
     error = ""
     try:
+        if cfg.get("route")=="feishu":
+            raise ValueError("仅飞书路线已暂停多设备同步，请核对同步设置")
         synchronize(root,cfg,db)
     except (ValueError,OSError,RecursionError) as exc:
         error = str(exc)

@@ -102,6 +102,8 @@ html:not([data-page=settings]) .settings,html:not([data-page=logs]) .logs,html:n
 html:not([data-page=devices]) .devices,[data-page=devices] .history,[data-page=devices] .home{display:none!important}
 .devices{display:grid;gap:16px;overflow-wrap:anywhere}
 .devices p,.variant textarea,#merge textarea{margin:10px 0}
+.diff{font-size:12px}.diff pre{white-space:pre-wrap;max-height:300px;overflow:auto}
+.diff .addition{background:#d8f3dd;color:#14552c}.diff .removal{background:#ffe0da;color:#922818}.diff .context{color:var(--muted)}
 .variant{min-width:0;background:var(--paper);padding:14px;border-radius:12px}
 .variant label,#merge .path{display:block;font-weight:550}
 #merge textarea{display:block;font:13px/1.65 ui-monospace,Consolas,monospace;resize:vertical}
@@ -291,13 +293,19 @@ async function send(action,form){
     if(res.status===204){lock(false);return}
     if(![200,400].includes(res.status))throw Error()
     const html=await res.text()
+    if(res.status===400 && form===merge && merge){
+      const doc=new DOMParser().parseFromString(html,'text/html')
+      window.ksFail(doc.querySelector('#feedback')?.textContent || '操作未完成，请核对当前版本。')
+      writing=false
+      return
+    }
     document.open();document.write(html);document.close()
   }catch(e){window.ksFail('未能连接管理器，请重新打开窗口并刷新状态。')}
 }
 document.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b||busy)return
   const d=b.dataset
-  if(d.view==='devices' && !one('.devices.panel,div.devices .panel')){
+  if(d.view==='devices' && !one('div.devices .panel')){
     if(!dirty){view('devices');send('refresh')}else{view('settings');feedback('请先保存同步设置。')}
     return
   }

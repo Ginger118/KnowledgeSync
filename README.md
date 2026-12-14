@@ -16,9 +16,9 @@
 
 ## 安装与升级
 
-- **Apple 芯片 Mac，macOS 13 或更新版本**　[下载 KnowledgeSync 2.4.0 DMG](https://github.com/Ginger118/KnowledgeSync/releases/download/v2.4.0/KnowledgeSync-2.4.0-macOS-arm64.dmg)。双击磁盘映像，把 KnowledgeSync 拖到 Applications，推出映像，再从「应用程序」打开。已内置 Python，无需终端或常驻网页服务。
-- **Intel Mac 或使用自己的 Python**　下载 [macOS ZIP](https://github.com/Ginger118/KnowledgeSync/releases/download/v2.4.0/KnowledgeSync-2.4.0-macOS.zip)，完整解压后打开 `Settings.command`。
-- **Windows 10 / 11**　下载 [Windows ZIP](https://github.com/Ginger118/KnowledgeSync/releases/download/v2.4.0/KnowledgeSync-2.4.0-Windows.zip)，完整解压，打开 `KnowledgeSync.cmd` 后选 `1`。两个 ZIP 均需本机 Python 3.9 或更新版本。
+- **Apple 芯片 Mac，macOS 13 或更新版本**　[下载 KnowledgeSync 2.5.0 DMG](https://github.com/Ginger118/KnowledgeSync/releases/download/v2.5.0/KnowledgeSync-2.5.0-macOS-arm64.dmg)。双击磁盘映像，把 KnowledgeSync 拖到 Applications，推出映像，再从「应用程序」打开。已内置 Python，无需终端或常驻网页服务。
+- **Intel Mac 或使用自己的 Python**　下载 [macOS ZIP](https://github.com/Ginger118/KnowledgeSync/releases/download/v2.5.0/KnowledgeSync-2.5.0-macOS.zip)，完整解压后打开 `Settings.command`，需要 Python 3.9+。
+- **Windows 10 / 11 x64**　下载 [Windows ZIP](https://github.com/Ginger118/KnowledgeSync/releases/download/v2.5.0/KnowledgeSync-2.5.0-Windows.zip)，完整解压，先双击 `Check-Windows.cmd` 做离线自检。看到 PASS 后双击 `Start-Windows.cmd` 进入管理器，保留命令窗口直到关闭管理器。已内置 Python。原菜单仍可通过 `KnowledgeSync.cmd` 打开。
 
 Mac 应用使用临时签名，尚未经过 Apple 开发者 ID 签名与公证。首次打开若被系统拦截，先核对下载来源及发布页的 SHA-256 校验值。确认信任后，在「系统设置 → 隐私与安全性」中为此应用选择「仍要打开」。也可以使用源码 ZIP。
 
@@ -29,6 +29,18 @@ Mac 应用使用临时签名，尚未经过 Apple 开发者 ID 签名与公证�
 1. 进入「同步设置」，选择「直连 Obsidian」。选择已有笔记库，或留空使用独立的本机笔记目录。
 2. 新建一个专用文件夹，放一份 UTF-8 文本，例如 `我的高铁选题.txt`。把这个目录添加到「导入收件箱」，点「保存设置」。该目录下的普通文本会作为 Gemini 资料归档。同步也会扫描本机支持的对话来源。
 3. 点「立即同步」，查看新增和待投递数量。可从「归档面板」查看最近笔记。默认笔记位于数据目录的 `Obsidian/归档笔记/AI 对话`。
+
+## Mac 和 Windows 接着写同一篇笔记
+
+多设备同步默认关闭。它只同步你选定的本地笔记库中 `归档笔记/AI 对话` 下的 UTF-8 Markdown 和 TXT，每个文件最多 1 MiB。请提前备份，确认整个子目录里的文字都可以放到私人网盘。即使在两台电脑上，飞书、收件箱和定时计划也各自配置。
+
+1. 两台电脑都升级到本版，用「直连 Obsidian」或其他包含本地笔记的路线。已有计划的设备请在「编辑计划」重新保存。每台电脑都使用独立的本地笔记库和数据目录。
+2. 在 OneDrive、Google Drive 等私有网盘新建一个专用空目录，例如 `KS-Exchange`。两台电脑都将它设为始终保留在本机。请勿让另一套同步软件同时同步笔记库本身。
+3. 在「同步设置 → 多设备同步」填写设备名，如 MacBook、ThinkBook。分别粘贴同一个网盘目录在各自电脑上的绝对路径。不要使用收件箱、笔记库或应用数据目录。保存后先在第一台点「立即同步」，等网盘上传下载完成，再在第二台同步。以后可分别开启计划。
+4. 试着在第一台的 `归档笔记/AI 对话` 新建 `试写.md`，确认第二台收到。两边离线各改一句再同步。在「多设备」查看冲突，选择保留本机或另一版本，也可以把需要的段落放入合并稿。点「暂存合并稿」可留到下次再改。核对后勾选确认并发布。等网盘完成传送，另一台再同步即可。
+5. 退出协同时，清空交换目录并保存，两台都要操作。已有版本、备份和网盘内容将保留。
+
+**数据边界**　交换目录保存每一版明文，请仅授权自己的设备。同步成功表示已写入本机交换目录，网盘仍可能在传送。删除不会传播，下一次同步可能恢复已删笔记。此功能不合并飞书云文档、程序配置、附件或数据库。多台设备并行投递飞书时仍需留意重复文档，建议只在一台开启飞书投递。[更多恢复说明](TECHNICAL.md#多设备版本与恢复)
 
 ## 定时任务
 

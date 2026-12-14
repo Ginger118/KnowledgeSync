@@ -1,5 +1,6 @@
 """Conflict review for both the loopback and native managers."""
 from html import escape
+from difflib import unified_diff
 import json
 
 from core import config, config_lock, connect, file_lock
@@ -33,6 +34,22 @@ def handle(root,cfg,form):
             db.close()
 
 
+def changes(local,remote):
+    if local is None or local==remote:
+        return ""
+    if len(local)+len(remote)>150000 or local.count("\n")+remote.count("\n")>3000:
+        return "<small>长文请在上方对照全文。</small>"
+    lines=unified_diff(local.splitlines(),remote.splitlines(),n=2,lineterm="")
+    next(lines,None)
+    next(lines,None)
+    marked=[]
+    for line in lines:
+        kind={"+":"addition","-":"removal","@":"context"}.get(line[:1],"")
+        marked.append(f'<span class="{kind}">{escape(line)}</span>')
+    body="\n".join(marked) or "仅换行符有变化"
+    return '<details class="diff"><summary>查看行差异 · − 本机 / + 此版</summary><pre>'+body+'</pre></details>'
+
+
 def panel(root,cfg,db,health,selected):
     if not health:
         return """<section class="panel pad"><h2>在两台电脑之间同步笔记</h2>
@@ -61,7 +78,7 @@ def panel(root,cfg,db,health,selected):
     def card(key,title,text):
         cards.append(f"""<div class="variant"><label><input type="radio" name="choice" value="{key}"> 保留{escape(title)}</label>
         <textarea readonly aria-label="{escape(title)}" rows="10" spellcheck="false">
-{escape(text)}</textarea><button type="button" class="text" data-copy>将此版填入合并稿 ↓</button></div>""")
+{escape(text)}</textarea><button type="button" class="text" data-copy>将此版填入合并稿 ↓</button>{changes(item["local"],text)}</div>""")
     if item["local"] is not None:
         card("local","本机版本",item["local"])
     for rid,obj in item["remote"].items():

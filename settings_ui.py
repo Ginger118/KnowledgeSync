@@ -15,7 +15,7 @@ import time
 from urllib.parse import parse_qs
 import webbrowser
 
-from core import HERE, atomic, config, config_lock, connect
+from core import HERE, atomic, config, config_lock, connect, file_lock
 from routes import ROUTES, route_of
 
 
@@ -37,7 +37,7 @@ def update(root, form):
     folders=[p.strip() for p in form.get("import_dirs","").splitlines() if p.strip()]
     if any(not Path(p).expanduser().is_absolute() for p in folders):
         raise ValueError("收件箱需要填写绝对路径，每行一个")
-    with config_lock(root):
+    with file_lock(root/"sync.lock",wait=False),config_lock(root):
         _,cfg=config(root)
         if revision(cfg)!=form.get("revision"):
             raise ValueError("配置已在其他窗口更新，请刷新后重新选择")

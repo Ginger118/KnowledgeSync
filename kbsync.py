@@ -225,6 +225,8 @@ def main():
         if args.mode:
             with config_lock(root):
                 _,cfg=config(root)
+                if args.mode=="feishu" and cfg.get("exchange"):
+                    parser.error("请先在同步设置中清空多设备交换目录，再改为仅飞书")
                 cfg["route"]=args.mode
                 atomic(root/"config.json",json.dumps(cfg,ensure_ascii=False,indent=2))
         print(route_of(cfg))
