@@ -46,11 +46,17 @@ def manager(app, base, shortcut):
             page = response.read().decode()
         assert "多设备同步" in page
         token = re.search('name="csrf" value="([^"]+)"',page)[1]
-        with client.open(url,urlencode(dict(csrf=token,action="close")).encode(),timeout=15) as response:
-            assert "已关闭" in response.read().decode()
-        run("powershell.exe","-NoProfile","-Command",
-            f"$p=Get-Process -Id {pid} -ErrorAction SilentlyContinue; "
-            "if ($p -and !$p.WaitForExit(10000)) {exit 1}")
+        # Open the process handle before requesting shutdown so even a
+        # fast exit can be observed without a later process-name lookup.
+        import _winapi
+        handle = _winapi.OpenProcess(0x00100000 | 0x1000, False, int(pid))
+        try:
+            with client.open(url,urlencode(dict(csrf=token,action="close")).encode(),timeout=15) as response:
+                assert "已关闭" in response.read().decode()
+            assert _winapi.WaitForSingleObject(handle, 10000)==0, "Manager still running"
+            assert _winapi.GetExitCodeProcess(handle)==0, "Manager exited with an error"
+        finally:
+            _winapi.CloseHandle(handle)
     finally:
         pth.write_bytes(original)
 
