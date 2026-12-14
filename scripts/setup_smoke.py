@@ -16,33 +16,43 @@ def run(*args, **opts):
     subprocess.run(list(args), check=True, timeout=90, **opts)
 
 
-def manager(app, base, env):
-    # Exercise pythonw with no console. Replace just the browser, inside this test process.
+def manager(app, base, shortcut):
+    # Start the actual shell link. Isolate browser capture in a test-only module
+    # ahead of the standard library, leaving all application scripts intact.
     capture = base / "browser.txt"
-    source = ("import sys,webbrowser,runpy,pathlib;"
-              "webbrowser.open=lambda url:pathlib.Path(sys.argv[1]).write_text(url);"
-              "runpy.run_path('windows_manager.py',run_name='__main__')")
-    with subprocess.Popen([app/"runtime/pythonw.exe","-B","-X","utf8","-c",source,capture],
-                          cwd=app,env=env) as proc:
-        try:
-            for _ in range(150):
-                if capture.exists() and capture.stat().st_size:
-                    break
-                assert proc.poll() is None, "pythonw exited early"
-                time.sleep(0.1)
-            url = capture.read_text()
-            assert url.startswith("http://127.0.0.1:")
-            client = build_opener(ProxyHandler({}))
-            with client.open(url,timeout=15) as response:
-                page = response.read().decode()
-            assert "多设备同步" in page
-            token = re.search('name="csrf" value="([^"]+)"',page)[1]
-            with client.open(url,urlencode(dict(csrf=token,action="close")).encode(),timeout=15) as response:
-                assert "已关闭" in response.read().decode()
-            assert proc.wait(timeout=10)==0
-        finally:
-            if proc.poll() is None:
-                proc.kill()
+    stub = base / "browser-stub"
+    stub.mkdir()
+    (stub / "webbrowser.py").write_text(
+        "import pathlib,sys,os\n"
+        "def open(url):\n"
+        "    assert pathlib.Path(sys.executable).name.lower()=='pythonw.exe'\n"
+        "    assert pathlib.Path(sys.argv[0]).name=='windows_manager.py'\n"
+        "    return (pathlib.Path(__file__).parent.parent/'browser.txt').write_text("
+        "str(os.getpid())+' '+url)\n",encoding="utf-8")
+    pth = app/"runtime/python312._pth"
+    original = pth.read_bytes()
+    assert (app/"windows_manager.py").read_bytes()==(ROOT/"windows_manager.py").read_bytes()
+    try:
+        pth.write_bytes(b"../../../browser-stub\n"+original)
+        os.startfile(str(shortcut))
+        for _ in range(200):
+            if capture.exists() and capture.stat().st_size:
+                break
+            time.sleep(0.1)
+        pid, url = capture.read_text().split()
+        assert pid.isdigit() and url.startswith("http://127.0.0.1:")
+        client = build_opener(ProxyHandler({}))
+        with client.open(url,timeout=15) as response:
+            page = response.read().decode()
+        assert "多设备同步" in page
+        token = re.search('name="csrf" value="([^"]+)"',page)[1]
+        with client.open(url,urlencode(dict(csrf=token,action="close")).encode(),timeout=15) as response:
+            assert "已关闭" in response.read().decode()
+        run("powershell.exe","-NoProfile","-Command",
+            f"$p=Get-Process -Id {pid} -ErrorAction SilentlyContinue; "
+            "if ($p -and !$p.WaitForExit(10000)) {exit 1}")
+    finally:
+        pth.write_bytes(original)
 
 
 def smoke():
@@ -51,32 +61,24 @@ def smoke():
     setup = ROOT / "dist/KnowledgeSync-Setup.exe"
     assert setup.read_bytes()[:2] == b"MZ"
     with tempfile.TemporaryDirectory() as tmp:
-        base = Path(tmp)
+        base = Path(tmp).resolve()
         app = base / "安装 测试" / "KnowledgeSync"
-        home = base / "home"
-        home.mkdir()
-        env = dict(os.environ,USERPROFILE=str(home),APPDATA=str(home/"Roaming"),
-                   LOCALAPPDATA=str(home/"Local"),PATH=str(Path(os.environ["SystemRoot"])/"System32"))
+        data = Path(os.environ["LOCALAPPDATA"])/"KnowledgeSync/Data"
+        assert not data.exists(), "Expected a fresh Windows account"
         desktop = Path(subprocess.check_output(["powershell.exe","-NoProfile","-Command",
                        "[Environment]::GetFolderPath('Desktop')"],text=True).strip())
         shortcut = desktop/"KnowledgeSync.lnk"
         assert not shortcut.exists()
         run(setup, *SILENT, "/DIR="+str(app), "/TASKS=desktopicon")
         assert shortcut.is_file()
-        run("powershell.exe","-NoProfile","-Command",
-            "$s=(New-Object -ComObject WScript.Shell).CreateShortcut($env:KS_LINK);"
-            "if ($s.TargetPath -ne ($env:KS_DIR+'\\runtime\\pythonw.exe') -or "
-            "!$s.Arguments.Contains($env:KS_DIR+'\\windows_manager.py')) {exit 1}",
-            env=dict(os.environ,KS_LINK=str(shortcut),KS_DIR=str(app)))
-        assert (app/"VERSION").read_bytes()==(ROOT/"VERSION").read_bytes()
-        manager(app,base,env)
-        data = home/"Local/KnowledgeSync/Data"
+        assert (app/"VERSION").read_text().strip()==(ROOT/"VERSION").read_text().strip()
+        manager(app,base,shortcut)
         cfg = (data/"config.json").read_bytes()
         note = data/"保留.md"
         note.write_bytes(b"keep")
         run(setup,*SILENT)
         assert (app/"runtime/python.exe").is_file()
-        run(app/"runtime/python.exe","-B","-X","utf8",app/"check_devices.py",cwd=app,env=env)
+        run(app/"runtime/python.exe","-B","-X","utf8",app/"check_devices.py",cwd=app)
         assert note.read_bytes()==b"keep" and (data/"config.json").read_bytes()==cfg
         run(app/"unins000.exe",*SILENT)
         assert not shortcut.exists() and not (app/"runtime/python.exe").exists()

@@ -12,7 +12,7 @@ def build(platform,out):
     version=(ROOT/"VERSION").read_text(encoding="ascii").strip()
     if not re.fullmatch(r"\d+\.\d+\.\d+",version):
         raise ValueError("Invalid VERSION")
-    shared=["VERSION","README.md","TECHNICAL.md","docs/images/chat-to-notebook.webp","RELEASE.md","AGENTS.md","GEMINI.md","CLAUDE.md","settings.html","Agent-Lab.html",
+    shared=["VERSION","PUBLISHING.md","README.md","TECHNICAL.md","docs/images/chat-to-notebook.webp","RELEASE.md","AGENTS.md","GEMINI.md","CLAUDE.md","settings.html","Agent-Lab.html",
             "creative.py",".agents/skills/gemini-design/SKILL.md","core.py","collaborate.py","dashboard.py","filelock.py","install.py","kbsync.py","native.py",
             "peers.py","peer_ui.py","check_devices.py","routes.py","schedule.py","settings_ui.py","sinks.py","sources.py","browser/capture.js","browser/worker.js",
             "browser/manifest.json","drive/GeminiDrive.gs","vendor/agent_cast/LICENSE","vendor/agent_cast/UPSTREAM.md",

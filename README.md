@@ -2,7 +2,7 @@
 
 把 ChatGPT、Codex 和 Gemini 里的对话收进 Obsidian 或飞书。下次要用一句解释、一段代码或一个选题时，你可以直接在自己的笔记里找。
 
-**[下载 macOS / Windows 版](https://github.com/Ginger118/KnowledgeSync/releases/latest)** · [技术手册](TECHNICAL.md)
+**[下载 macOS / Windows 版](https://github.com/Ginger118/KnowledgeSync/releases/latest)** · [技术手册](TECHNICAL.md) · [安装与发布手册](PUBLISHING.md)
 
 ![一张画着日出的卡片从几段对话中被挑出来，收进了带索引标签的笔记本](docs/images/chat-to-notebook.webp)
 
@@ -16,9 +16,10 @@
 
 ## 安装与升级
 
-- **Apple 芯片 Mac，macOS 13 或更新版本**　[下载 KnowledgeSync 2.5.0 DMG](https://github.com/Ginger118/KnowledgeSync/releases/download/v2.5.0/KnowledgeSync-2.5.0-macOS-arm64.dmg)。双击磁盘映像，把 KnowledgeSync 拖到 Applications，推出映像，再从「应用程序」打开。已内置 Python，无需终端或常驻网页服务。
-- **Intel Mac 或使用自己的 Python**　下载 [macOS ZIP](https://github.com/Ginger118/KnowledgeSync/releases/download/v2.5.0/KnowledgeSync-2.5.0-macOS.zip)，完整解压后打开 `Settings.command`，需要 Python 3.9+。
-- **Windows 10 / 11 x64**　下载 [Windows ZIP](https://github.com/Ginger118/KnowledgeSync/releases/download/v2.5.0/KnowledgeSync-2.5.0-Windows.zip)，完整解压，先双击 `Check-Windows.cmd` 做离线自检。看到 PASS 后双击 `Start-Windows.cmd` 进入管理器，保留命令窗口直到关闭管理器。已内置 Python。原菜单仍可通过 `KnowledgeSync.cmd` 打开。
+- **Apple 芯片 Mac，macOS 13 或更新版本**　[下载 KnowledgeSync 2.5.1 DMG](https://github.com/Ginger118/KnowledgeSync/releases/download/v2.5.1/KnowledgeSync-2.5.1-macOS-arm64.dmg)。双击磁盘映像，把 KnowledgeSync 拖到 Applications，推出映像，再从「应用程序」打开。已内置 Python，无需终端或常驻网页服务。
+- **Intel Mac 或使用自己的 Python**　下载 [macOS ZIP](https://github.com/Ginger118/KnowledgeSync/releases/download/v2.5.1/KnowledgeSync-2.5.1-macOS.zip)，完整解压后打开 `Settings.command`，需要 Python 3.9+。
+- **Windows 10 / 11 x64**　[下载安装程序](https://github.com/Ginger118/KnowledgeSync/releases/latest/download/KnowledgeSync-Setup.exe)。双击后点「浏览」选择安装位置，例如 `D:\Apps\KnowledgeSync`。点击「安装」，完成后从桌面或开始菜单打开本机管理器。已内置 Python，安装时无需联网。安装包尚未签名，可核对发布页 SHA-256。选盘只影响程序目录，笔记库在「同步设置」里选择。
+- **Windows 免安装版**　下载 [Windows ZIP](https://github.com/Ginger118/KnowledgeSync/releases/download/v2.5.1/KnowledgeSync-2.5.1-Windows.zip)，完整解压，先双击 `Check-Windows.cmd` 做离线自检。看到 PASS 后双击 `Start-Windows.cmd` 进入管理器，保留命令窗口直到关闭管理器。已内置 Python。原菜单仍可通过 `KnowledgeSync.cmd` 打开。
 
 Mac 应用使用临时签名，尚未经过 Apple 开发者 ID 签名与公证。首次打开若被系统拦截，先核对下载来源及发布页的 SHA-256 校验值。确认信任后，在「系统设置 → 隐私与安全性」中为此应用选择「仍要打开」。也可以使用源码 ZIP。
 
