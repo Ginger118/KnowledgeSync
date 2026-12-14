@@ -24,7 +24,7 @@ def smoke(package):
             python = str(app/"runtime/python.exe")
             assert (app/"Start-Windows.cmd").is_file()
             # Run the shipped interpreter with no system Python available.
-            env["PATH"] = str(Path(env["SystemRoot"])/"System32")
+            env["PATH"] = str(Path(os.environ["SystemRoot"])/"System32")
             subprocess.run([python,"-X","utf8",str(app/"install.py"),"status"],
                            cwd=app,env=env,timeout=30,check=True,stdout=subprocess.PIPE)
             if os.environ.get("GITHUB_ACTIONS")=="true":

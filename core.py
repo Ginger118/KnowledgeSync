@@ -88,6 +88,13 @@ def connect(root):
         origin TEXT NOT NULL, outcome TEXT NOT NULL, added INTEGER, pending INTEGER,
         detail TEXT NOT NULL
       );
+      CREATE TABLE IF NOT EXISTS peer_versions(
+        scope TEXT, rid TEXT, name TEXT, parents TEXT, PRIMARY KEY(scope,rid)
+      );
+      CREATE TABLE IF NOT EXISTS peer_state(
+        scope TEXT, name TEXT, base TEXT, pending TEXT, conflict TEXT, draft TEXT,
+        PRIMARY KEY(scope,name)
+      );
       CREATE TABLE IF NOT EXISTS health(k TEXT PRIMARY KEY, v TEXT);
     """)
     return db
