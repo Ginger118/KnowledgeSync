@@ -25,11 +25,15 @@ def smoke(package):
             assert (app/"Start-Windows.cmd").is_file()
             # Run the shipped interpreter with no system Python available.
             env["PATH"] = str(Path(os.environ["SystemRoot"])/"System32")
+            subprocess.run(["cmd.exe","/d","/c","Check-Windows.cmd","--ci"],
+                           cwd=app,env=env,timeout=30,check=True)
             subprocess.run([python,"-X","utf8",str(app/"install.py"),"status"],
                            cwd=app,env=env,timeout=30,check=True,stdout=subprocess.PIPE)
             if os.environ.get("GITHUB_ACTIONS")=="true":
                 subprocess.run([python,"-X","utf8",str(Path(__file__).with_name("windows_smoke.py").resolve()),
                                 str(app)],cwd=app,env=env,timeout=150,check=True)
+        else:
+            subprocess.run([python,"-X","utf8",str(app/"check_devices.py")],cwd=app,env=env,timeout=30,check=True)
         def cli(*args):
             return subprocess.check_output([python,"-X","utf8",str(app/"kbsync.py"),
                                             "--root",str(data),*args],cwd=app,env=env,encoding="utf-8")

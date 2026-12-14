@@ -271,7 +271,8 @@ def synchronize(root,cfg,db,decision=None):
                 with db:
                     db.execute("""UPDATE peer_state SET base=?,conflict=NULL,draft=NULL
                                   WHERE scope=? AND name=?""",(digest(local),*key))
-            elif len(values)==1 and (local is None or checksum(local)==base) and not previous:
+            elif len(values)==1 and ((local is None and not previous) or
+                                     (local is not None and checksum(local)==base)):
                 apply(root,db,key,path,folder,local,values.pop(),heads)
             elif not previous and (not values or (len(values)==1 and digest(next(iter(values)))==base)):
                 apply(root,db,key,path,folder,local,local,heads,device)
