@@ -204,6 +204,41 @@ python3 kbsync.py export --after 0 --limit 100 --source ChatGPT
 
 `config.json` 中的 `import_dirs` 可以添加专用收件箱；`watch_chatgpt_downloads` 设为 false 可关闭 Downloads 中官方导出的发现。飞书配置包含 `cli`（飞书官方 CLI 或封装脚本的绝对路径）、`space`（空间 ID）和 `parent`（个人知识库父节点 token）。登录材料保存在原有飞书凭据管理器中。接其他写入端时在 `kbsync.sinks_for` 注册处理函数，目标名应包含目标标识；函数在远端写入验证结束后返回，由同步器提交回执。
 
+### 指定飞书文档的单次导入
+
+适用于需要把选定的消息或笔记追加到一篇**已有**飞书文档的脚本。使用包含 `publish.py` 的源码或新构建的程序包。先确认目标页的可见范围适合所选内容。使用可信的数据目录和已配置用户身份的飞书 CLI，要求支持 `docs +fetch`、`docs +update` 和 XML。程序不启动后台服务，不在命令行传递正文或令牌，也不修改同步路线、自动队列或已送达状态。
+
+把上文的 JSON 示例存为 `event.json`。下面是 macOS 或 Linux 命令，替换数据目录、链接和标题后分步运行。Windows 将解释器改成 `.\runtime\python.exe -X utf8`，PowerShell 变量赋值用 `$DOC = "…"`。从其他程序调用时，用参数数组和 UTF-8 标准输入。
+
+```sh
+DATA="/path/to/KnowledgeData"
+DOC="https://example.feishu.cn/wiki/ReplaceMe"
+python3 kbsync.py publish --packet event.json --doc "$DOC"
+python3 kbsync.py --root "$DATA" publish --packet event.json --doc "$DOC" --check
+python3 kbsync.py --root "$DATA" publish --packet event.json --doc "$DOC" --expect-title "学习记录" --apply
+```
+
+| 选择一种输入 | 范围 |
+| --- | --- |
+| `--packet event.json` 或 `--packet -` | 上文 schema 1。只提交 messages 中选定的用户与助手文本。时间为带时区的 ISO 8601 字符串，按北京时间展示。 |
+| `--source ChatGPT --thread sample-chat` | 只读本地 queue.sqlite3 中该来源和会话的全部记录。可从 export 结果确定 conversation_id。也支持 Codex、Gemini、协作。 |
+| `--codex session.jsonl` | 仅解析指定日志，沿用现有用户与最终回答过滤。显式读取 .jsonl.zst 需要带 compression.zstd 的 Python 3.14 或以上，解压上限 128 MiB。不会扩展定时采集范围。 |
+| `--markdown note.md --key lesson-01` | 文件或用 `-` 从标准输入读取。转换首行标题、分节、三反引号代码块和简单表格行，其他标记按原文字面保留。省略 key 时使用内容摘要，修改后会成为新笔记。 |
+
+默认只向标准输出打印一份含正文 XML 的 JSON 预览。预览可能包含私人内容，请勿转发日志。指定会话或文件时以执行时内容为准，若只需要历史的一部分，先固定为对话包。每次最多 500 块、256000 字节 XML。超出时拆分为多份，保持消息 ID 稳定，每份独立笔记使用不同的 key。
+
+| status | 如何处理 |
+| --- | --- |
+| preview | 离线检查 xml、url、sections 和 blocks。 |
+| ready | --check 已读到页面，pending 是需要新增的段数。核对 title 和 revision。 |
+| verified | --apply 已回读更高版本，逐段核对标签和文本，pending 为 0。 |
+| unchanged | 所有标记与正文相符，无需写入。 |
+| error | 操作错误返回非零，错误 JSON 发到标准错误。检查授权存储、网络或目标。超时后先用 --check 回读。 |
+
+每条消息的标识取自来源、会话 ID 和消息 ID。页面中显示短标记，方便核对。远端正文或同一 ID 的输入变动、标记重复、目标标题不符时停止。不要移除标记。手动写入、旧同步器写入及其他未带标记的内容不能可靠识别，请勿对同一内容混用入口。提交按读取到的版本追加，先前的段落不做覆盖。回执丢失时只多读一次，不自动重发。该命令不设后台重试，输入文件应保留到核验成功。
+
+**复用边界**　`load_sections` 将来源转换为 Section 列表。新增来源可以直接输出 schema 1。`xml_for` 和 `parse_doc` 分别处理安全转义和回读解析。`Docs` 封装 CLI。要换成 SDK，只需实现同样的 url、read() 和 append(revision, sections)。由 `publish` 统一核对标题、版本、缺失段和回执。命令行可用 `--packet -` 接收其他程序选出的消息，无需读取原始会话目录。
+
 ## 验收
 
 ```sh

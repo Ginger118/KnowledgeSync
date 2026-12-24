@@ -13,6 +13,7 @@ from pathlib import Path
 
 import collaborate
 import peers
+import publish
 from core import SOURCES, atomic, config, config_lock, connect, digest, input_packet, lock, now
 from dashboard import dashboard
 from routes import ROUTES, route_of, sinks_for
@@ -199,6 +200,7 @@ def main():
     parser.add_argument("--root",type=Path,default=Path(__file__).resolve().parent.parent/"KnowledgeData")
     sub=parser.add_subparsers(dest="cmd",required=True)
     collaborate.add_commands(sub)
+    publish.add_command(sub)
     sub.add_parser("init")
     sync=sub.add_parser("sync")
     sync.add_argument("--retry-now",action="store_true")
@@ -217,6 +219,8 @@ def main():
     inp.add_argument("file",help="schema=1 JSON 或 -（标准输入）")
     args=parser.parse_args()
     root=args.root.expanduser().resolve()
+    if args.cmd=="publish":
+        return publish.main(root, args)
     if args.cmd=="init":
         initialize(root)
         return
