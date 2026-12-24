@@ -79,6 +79,10 @@ def smoke(package):
         cfg["start_day"]="2026-01-01"
         (data/"config.json").write_text(json.dumps(cfg),encoding="utf-8")
         (data/"inbox/sample.kbsync.json").write_text(json.dumps(packet),encoding="utf-8")
+        preview = json.loads(cli("publish", "--packet", str(data/"inbox/sample.kbsync.json"),
+                                 "--doc", "https://example.feishu.cn/wiki/Example"))
+        assert preview["status"] == "preview" and "中文 🌲" in preview["xml"]
+        assert not cli("export")
         cli("route","relay")
         result=json.loads(cli("sync"))
         assert result["sinks"]["local"]["waiting_for_feishu"]==1
